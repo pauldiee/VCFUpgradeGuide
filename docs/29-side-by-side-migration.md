@@ -12,9 +12,10 @@ phase and are listed under [The rest of this set](#the-rest-of-this-set).
 Until they're published, this page tells you per phase what to do and
 which Broadcom source to follow.
 
-Facts on this page come from Broadcom TechDocs, Broadcom KB articles and
-public blogs, read word for word on 2026-11-13. Each one is linked where
-it's used.
+Facts on this page come from Broadcom TechDocs, Broadcom KB articles,
+Microsoft's documentation and public blogs, read word for word from
+2026-11-13 on (dates per source under [Sources](#sources)). Each one is
+linked where it's used.
 
 ---
 
@@ -146,8 +147,32 @@ window, or it doesn't move at all.
   Bulk Migration"* for those). Without HCX, see the special cases in
   [docs/32](32-migrating-without-hcx.md#special-cases).
 
+**Moves, but never as a copy.** Without HCX, the import wizard can
+*Keep VMs on the source* ([docs/32](32-migrating-without-hcx.md#which-way-to-start-a-migration)):
+the original stays and the target gets a clone. For some VMs that clone
+is a second machine with the same identity.
+
+- **Domain controllers.** vSphere passes the VM-Generation ID that
+  Windows uses to *"safely clone"* domain controllers
+  ([KB 341662](https://knowledge.broadcom.com/external/article/341662)),
+  but a copy without Microsoft's clone preparation (`DCCloneConfig.xml`)
+  only gets the safeguards: the DC *"will trigger safeguards to prevent
+  USN re-use and avoid duplicate SIDs. However, cloning won't be
+  initiated, so the secondary DC will continue to run under the same
+  identity as the source"*
+  ([Microsoft, Virtualized Domain Controller Architecture](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/get-started/virtual-dc/virtualized-domain-controller-architecture)).
+  So move a domain controller (a migration without *Keep VMs on the
+  source*, or HCX), or promote a new one on the target and demote the old
+  one. Agree the choice with the customer's AD team.
+- **VMs whose licence or role is bound to the machine.** A clone keeps the
+  name, the SID and anything bound to them, such as an application
+  licence or a cluster membership. Move these VMs, or have the
+  application owner confirm that two copies may exist, even when only one
+  runs.
+
 **Check.** Every VM in the inventory has a group: a wave, a powered-off
-window, or out of scope with a reason and an owner.
+window, or out of scope with a reason and an owner. Domain controllers
+and machine-bound VMs are marked "move, no copy".
 
 ---
 
@@ -316,9 +341,34 @@ there's no reason to rush a phase.
   Give the target hosts a VDS whose version fits your answer to
   question 4. If you use HCX, deploy it on both sides, pair the sites and
   build the Service Mesh.
+  - **Licensing during the overlap.** Source and target run side by side
+    for the whole migration, often months. VCF and VVF are licensed per
+    core, counted *"across all ESXi hosts you intend to license"*
+    ([KB 313548](https://knowledge.broadcom.com/external/article/313548)),
+    so for as long as the source hosts stay licensed, both sides count.
+    Whether the subscription covers both at once, and for how long, is a
+    contract question that Broadcom's documentation doesn't answer:
+    settle it with Broadcom before phase 1, and write down the outcome.
+    When the target licence comes from the same pool as another VCF 9
+    instance, note that *"A single license allocation cannot be used
+    across two different VCF Operations instances simultaneously"*: split
+    the licence and give the target its own part
+    ([KB 452401](https://knowledge.broadcom.com/external/article/452401)).
+  - **Capacity for all waves.** Size the target for every VM that moves,
+    plus HA failover capacity and, on vSAN, the reserved capacity: above
+    the operations threshold *"vSAN might not be able to operate
+    properly"*
+    ([Monitor vSAN Capacity](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-0/vsan-deployment-administration-and-monitoring/vsan-monitoring-and-troubleshooting/monitor-the-vsan-cluster/monitor-vsan-capacity.html)).
+    A wave also needs temporary room while it runs: HCX Bulk *"Extra
+    space may be used temporarily during the migration"*
+    ([KB 323663](https://knowledge.broadcom.com/external/article/323663)).
+    Each wave is checked against what is left
+    ([docs/32, Sizing a wave](32-migrating-without-hcx.md#sizing-a-wave),
+    [docs/33, Before](33-migrating-with-hcx.md#1-before)).
 - **Check:** the target is healthy and licensed, its vCenter is
   connected to the directory from question 5, and the source vCenter can
-  reach the target vCenter.
+  reach the target vCenter. The licensing of the overlap is agreed with
+  Broadcom and written down, and the target has room for every wave.
 
 ### Phase 2: carry over the vCenter configuration
 
@@ -601,3 +651,15 @@ Read word for word on 2026-11-13.
   (vSphere Replication),
   [KB 442091](https://knowledge.broadcom.com/external/article/442091)
   (SCSI bus sharing)
+- Read on 2026-12-04, for licensing, capacity and clones (#130):
+  [KB 313548](https://knowledge.broadcom.com/external/article/313548)
+  (counting cores),
+  [KB 452401](https://knowledge.broadcom.com/external/article/452401)
+  (one licence allocation per VCF Operations instance),
+  [KB 323663](https://knowledge.broadcom.com/external/article/323663)
+  (HCX Bulk extra space),
+  VCF 9.0 vSAN,
+  [Monitor vSAN Capacity](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-0/vsan-deployment-administration-and-monitoring/vsan-monitoring-and-troubleshooting/monitor-the-vsan-cluster/monitor-vsan-capacity.html),
+  [KB 341662](https://knowledge.broadcom.com/external/article/341662)
+  (VM-Generation ID in vSphere), and Microsoft,
+  [Virtualized Domain Controller Architecture](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/get-started/virtual-dc/virtualized-domain-controller-architecture)
