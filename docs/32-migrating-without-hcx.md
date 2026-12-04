@@ -114,7 +114,10 @@ Both wizards offer **Keep VMs on the source vCenter** (*"performs a VM
 clone operation"*): the VM is copied and the original stays. That's
 useful for a test or for a VM that must be able to go back without a
 second migration, but never run the copy and the original on the same
-network at the same time.
+network at the same time. Never use it for a domain controller or a VM
+whose licence or role is bound to the machine: the copy keeps the same
+identity, see
+[docs/29, What doesn't move live](29-side-by-side-migration.md#what-doesnt-move-live-and-what-stays-out).
 
 ---
 
@@ -142,8 +145,23 @@ In the wizard, *"If you want to migrate more than one virtual machine, the
 selected virtual machines must be in the same power state"*: split a wave
 into a powered-on and a powered-off batch.
 
+The other limit is room on the target. Before each wave, add up the
+wave's CPU, memory and disk, and compare them with what the target cluster
+has free after the earlier waves
+([docs/29, phase 1](29-side-by-side-migration.md#phase-1-build-the-target)):
+
+- **Compute:** what is left once the HA failover capacity is set aside,
+  not the raw free capacity.
+- **vSAN:** the used space after the wave stays below the operations
+  threshold, and, if you keep room for a host failure, below the host
+  rebuild threshold (**Monitor**, **vSAN**, **Capacity** on the cluster;
+  [Monitor vSAN Capacity](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-0/vsan-deployment-administration-and-monitoring/vsan-monitoring-and-troubleshooting/monitor-the-vsan-cluster/monitor-vsan-capacity.html)).
+  Count the disks at the size they get under the target storage policy:
+  a RAID-1 policy writes each disk twice.
+
 **Check.** Each wave lists its VMs per application, their source hosts and
-target datastores, the window, and who signs it off.
+target datastores, the window, who signs it off, and that the target has
+room for it.
 
 ---
 
@@ -657,3 +675,6 @@ Read word for word on 2026-11-13.
   (SCSI bus sharing),
   [KB 421671](https://knowledge.broadcom.com/external/article/421671)
   (vSphere Replication and cross vCenter migration)
+- Read on 2026-12-04 (#130): VCF 9.0 vSAN,
+  [Monitor vSAN Capacity](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-0/vsan-deployment-administration-and-monitoring/vsan-monitoring-and-troubleshooting/monitor-the-vsan-cluster/monitor-vsan-capacity.html)
+  (operations and host rebuild thresholds)

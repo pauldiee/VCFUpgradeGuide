@@ -282,8 +282,12 @@ as **Hostname**, **Domain Name** (Linux) and **Guest Shutdown Timeout** (Bulk,
    during migration"*
    ([Migrating Virtual Machines with Mobility Groups](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/workload-mobility/vmware-hcx-user-guide-vcf-9-0/migrating-virtual-machines-with-vmware-hcx/migrating-virtual-machines-using-mobility-groups.html)).
 2. **Check the VMs** against the restrictions of their type
-   ([Special cases](#special-cases)), and check the target datastores have
-   room: *"Extra space may be used temporarily during the migration"*
+   ([Special cases](#special-cases)), and check the target has room for
+   the wave: CPU and memory after HA failover capacity, vSAN below its
+   operations threshold after the wave (see
+   [docs/32, Sizing a wave](32-migrating-without-hcx.md#sizing-a-wave)),
+   plus temporary space on the datastores: *"Extra space may be used
+   temporarily during the migration"*
    ([KB 323663](https://knowledge.broadcom.com/external/article/323663)).
 3. **Agree the switchover window** with the application owner.
 4. **Outside vCenter:** stop replication, and tell the backup, monitoring

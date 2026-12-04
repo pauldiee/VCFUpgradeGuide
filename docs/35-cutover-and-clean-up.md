@@ -527,11 +527,17 @@ resort.
 4. **Backups of the source** stay until their retention ends; check with
    the backup owner before removing the source vCenter from the backup
    software.
-5. **Decommission:** remove the source vCenter from the tools that still
+5. **Licences.** The source's cores count for as long as its hosts are
+   licensed ([KB 313548](https://knowledge.broadcom.com/external/article/313548)
+   counts cores *"across all ESXi hosts you intend to license"*). End the
+   overlap the way it was agreed with Broadcom in
+   [docs/29, phase 1](29-side-by-side-migration.md#phase-1-build-the-target),
+   and record when the source stopped using its licences.
+6. **Decommission:** remove the source vCenter from the tools that still
    list it, remove its DNS records, firewall rules and service accounts
    (the lists from [Repointing](#repointing-what-still-points-at-the-source)),
    and wipe or hand back the hardware.
-6. **Hosts that move to the target** are commissioned there as new hosts:
+7. **Hosts that move to the target** are commissioned there as new hosts:
    see the deployment-planning guide,
    [Host commissioning](https://vcf-planning.hollebollevsan.nl/docs/40-host-commissioning/).
 
@@ -551,6 +557,8 @@ resort.
 - [ ] HCX is removed (service mesh, site pair, plug-in, Connector), and
       its firewall rules are closed.
 - [ ] The exports, wave lists, logs and evidence sheet are archived.
+- [ ] The licensing overlap is ended as agreed with Broadcom, with the
+      date the source stopped using its licences.
 - [ ] The source was powered off for the agreed quiet period without
       anything breaking, and is decommissioned.
 
@@ -569,6 +577,9 @@ Read word for word on 2026-11-13.
   [Restrictions and Limitations for Network Extension](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/workload-mobility/vmware-hcx-user-guide-vcf-9-0/extending-networks-with-vmware-hcx/about-vmware-hcx-network-extension/restrictions-and-limitations-for-network-extension.html)
 - [KB 321599](https://knowledge.broadcom.com/external/article/321599):
   Mobility Optimized Networking (MON) Troubleshooting Guide
+- [KB 313548](https://knowledge.broadcom.com/external/article/313548):
+  Counting Cores for VMware Cloud Foundation and vSphere Foundation and
+  TiBs for vSAN (read 2026-12-04, #130)
 - [KB 448117](https://knowledge.broadcom.com/external/article/448117):
   HCX failed to unextend network with error message "Network unextend failed"
 - [KB 317510](https://knowledge.broadcom.com/external/article/317510):

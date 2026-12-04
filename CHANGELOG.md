@@ -1,5 +1,23 @@
 # Changelog
 
+## v3.2.8 – 2026-12-04
+- Side-by-side migration set, three gaps from #130:
+  - `docs/29` phase 1: licensing during the overlap (both sides count
+    cores while licensed, KB 313548; whether the subscription covers the
+    overlap is agreed with Broadcom and written down; one licence
+    allocation per VCF Operations instance, KB 452401) and capacity for
+    all waves (HA failover capacity, vSAN operations threshold, HCX Bulk
+    temporary space); the phase check now includes both.
+  - `docs/29` *What doesn't move live*: domain controllers and
+    machine-bound VMs move, but never as a *Keep VMs on the source* copy
+    (Microsoft: such a copy *"will continue to run under the same identity
+    as the source"*; KB 341662); `docs/32` points there from the wizard
+    option.
+  - `docs/32` *Sizing a wave* and `docs/33` step 1: check the target's
+    room per wave (compute after HA, vSAN thresholds, policy overhead).
+  - `docs/35` *Retiring the source*: end the licensing overlap as agreed
+    (new step 5, checklist line).
+
 ## v3.2.7 – 2026-11-27
 - `docs/30` and `docs/31`: every vCenter toolkit has a dry run now
   (VIRoleManager 1.8.0, StoragePolicyManager 1.5.0, VDSPortGroupManager
