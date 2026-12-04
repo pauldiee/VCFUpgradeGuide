@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.2.9 – 2026-12-04
+- `docs/30` step 5: VIFolderManager 1.9.0 can undo an import
+  (`-Mode Revert` from the undo journal; created folders only removed when
+  empty) and check the result read-only (`-Mode Compare`, exit code 3 with
+  differences); the *Undo* and *Check* paragraphs use them.
+- `docs/32` *3. After*: Compare shows which VMs of the wave are not in
+  their folder yet.
+
 ## v3.2.8 – 2026-12-04
 - Side-by-side migration set, three gaps from #130:
   - `docs/29` phase 1: licensing during the overlap (both sides count

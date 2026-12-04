@@ -591,10 +591,22 @@ What the import does:
 The log file goes to `Logs\` next to the script unless you pass
 `-LogDirectory`. Keep it with the exports.
 
-**Undo:** VIFolderManager deliberately has no delete mode, *"destroying a
+**Undo.** VIFolderManager deliberately has no delete mode, *"destroying a
 vSphere folder also destroys everything inside it, VMs included"*
-(README). Remove a wrong folder by hand in the vSphere Client while it's
-still empty.
+(README). From 1.9.0 a real import writes an undo journal next to the
+export (`<export>_import-<datacenter>_<timestamp>.undo.json`), and
+`-Mode Revert` undoes that import: it removes the permissions the import
+set and puts back the ones it replaced, moves objects back to their
+original folder when they still sit where the import put them, and
+removes the folders it created **only when they are empty**, deepest
+first. A folder with anything in it stays. Run it with `-DryRun` first:
+
+```powershell
+.\Invoke-VIFolderManager.ps1 -vCenterServer <target-vcenter> -Mode Revert -BackupDirectory <working-folder>\folders -DryRun
+```
+
+An import made with an older version has no journal; remove a wrong
+folder by hand in the vSphere Client while it's still empty.
 
 **Permissions on everything else.** VIFolderManager handles permissions
 on folders only. Permissions set on the vCenter root, datacenters,
@@ -605,11 +617,23 @@ Recreate them on the target with `New-VIPermission`, for those objects
 that exist on the target. **Global permissions** don't come from
 `Get-VIPermission`; docs/06 explains how to capture them.
 
-**Check.** The folder trees on both vCenters match (a new export of the
-target, compared with the source export), the import log has no
-unresolved principals, and every non-folder permission from the export
+**Check.** The folder trees on both vCenters match, the import log has
+no unresolved principals, and every non-folder permission from the export
 either exists on the target or waits for an object that arrives in a
-later wave.
+later wave. From 1.9.0, `-Mode Compare` checks the first part read-only
+against the source export: folders missing or extra on the target, objects
+in another folder or not found, folder permissions missing, extra or with
+another role. It ends with exit code 3 when something differs, and `-Csv`
+writes the differences to a list:
+
+```powershell
+.\Invoke-VIFolderManager.ps1 -vCenterServer <target-vcenter> -Mode Compare -BackupDirectory <working-folder>\folders -Csv
+```
+
+In this phase the VMs are not on the target yet, so expect them as
+*not found*; the folders and folder permissions should show no
+differences. On an older version, compare a new export of the target with
+the source export instead.
 
 ---
 
@@ -779,7 +803,8 @@ Checked on 2026-11-13.
   1.3.0, VIRoleManager 1.4.0, StoragePolicyManager 1.2.0 and
   VITagManager 0.2.0 and 1.0.0, and the placement list of VIFolderManager
   1.5.0, read 2026-11-18; the export file pick of VIFolderManager 1.7.0
-  and its placement sheet 0.1.1, read 2026-11-26)
+  and its placement sheet 0.1.1, read 2026-11-26; Compare and Revert of
+  VIFolderManager 1.9.0, read 2026-12-04)
 - Read on 2026-11-16:
   [Managing VCF Roles](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/fleet-management/managing-identity-and-access-using-vcf-single-sign-on/vcf-built-in-roles.html)
   (VCF 9.1, `vcf_reserved_`),

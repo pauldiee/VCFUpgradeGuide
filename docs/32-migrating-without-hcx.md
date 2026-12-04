@@ -251,6 +251,9 @@ For the VMs that arrived:
    import with `-MoveObjects` (dry run first); VMs that haven't arrived are
    listed and skipped
    ([docs/30, step 5](30-carry-over-vcenter-configuration.md#step-5-folders-and-permissions)).
+   To see which VMs of the wave are still not in their folder, run
+   VIFolderManager 1.9.0 or later with `-Mode Compare` (read-only; the
+   wave's VMs should not show up as *in another folder*).
 2. **vSphere tags:** re-apply the assignments from the wave's export,
    dry run first, then the same command without `-DryRun`. Pick the
    wave's export file in the menu (the newest is marked):
