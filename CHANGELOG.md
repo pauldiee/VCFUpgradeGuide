@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.3.0 – 2026-12-06
+- `docs/29` and `docs/30`: VITagManager and VIFolderManager have been
+  used in a customer migration (field), next to the lab tests: *Tested on
+  this route*, the toolkit table, phase 2, *What has been tested*, and
+  steps 2 and 5 (#179).
+
 ## v3.2.9 – 2026-12-04
 - `docs/30` step 5: VIFolderManager 1.9.0 can undo an import
   (`-Mode Revert` from the undo journal; created folders only removed when

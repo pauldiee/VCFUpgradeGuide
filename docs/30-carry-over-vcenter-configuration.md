@@ -94,7 +94,8 @@ custom attributes). The vCenter 8 test had no hosts, so no VMs were
 moved into folders there.
 VITagManager's VM part (assignments and values per wave, VMs with the
 same name) was tested from a VCF 9.0.2 source into 9.1.1 (lab,
-2026-11-16). A **7.x source** hasn't been tested. Open each export file
+2026-11-16). VITagManager and VIFolderManager have also been used in a
+customer migration (field). A **7.x source** hasn't been tested. Open each export file
 and check that it holds what you expect before you import it. Every
 toolkit has a dry run (`-DryRun`: VIRoleManager from 1.8.0,
 StoragePolicyManager from 1.5.0, VDSPortGroupManager from 1.9.0); use it
@@ -276,8 +277,8 @@ privilege whether that's acceptable.
 
 ## Step 2: tag categories and tags
 
-**Toolkit:** [VITagManager](https://github.com/pauldiee/VITagManager) (lab-tested; run the dry run
-first anyway). It handles step 3 as well. Without it: PowerCLI, at the end of
+**Toolkit:** [VITagManager](https://github.com/pauldiee/VITagManager) (lab-tested and used at a
+customer; run the dry run first anyway). It handles step 3 as well. Without it: PowerCLI, at the end of
 this step.
 
 There are two parts to tags, and they move at different times:
@@ -516,8 +517,8 @@ migrated VM against it.
 
 ## Step 5: folders and permissions
 
-**Toolkit:** [VIFolderManager](https://github.com/pauldiee/VIFolderManager) (lab-tested; run the dry run
-first anyway). Other permissions: PowerCLI.
+**Toolkit:** [VIFolderManager](https://github.com/pauldiee/VIFolderManager) (lab-tested and used at a
+customer; run the dry run first anyway). Other permissions: PowerCLI.
 
 **Folders, without moving anything yet.** Export all four folder types
 from the source:

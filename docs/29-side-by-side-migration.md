@@ -382,7 +382,8 @@ it:
 2. **Tag categories and tags.** Tag-based storage policy rules refer to
    them, and the tag assignments you re-apply in phase 5 need them
    ([KB 344959](https://knowledge.broadcom.com/external/article/344959)).
-   VITagManager carries them over (lab-tested; dry run first).
+   VITagManager carries them over (lab-tested and used at a customer;
+   dry run first).
 3. **Custom attributes.** Same KB, same reason; VITagManager takes the
    attribute names along in the same run.
 4. **Storage policies** (StoragePolicyManager). Tag-based rules are
@@ -548,6 +549,8 @@ you want proof of what you moved:
 - **Tested on this route.** The vCenter toolkits were run in a lab from a
   vCenter 8.0 U3 source and from VCF 9.0.2 into VCF 9.1.1 (2026-11-16),
   and what that showed is written down on the pages that use them.
+  VITagManager and VIFolderManager have also been used in a customer
+  migration (field).
 
 **Getting them.** Each toolkit is a public GitHub repository, linked in
 the table below. Put them on the workstation or jump host you run the
@@ -590,9 +593,9 @@ toolkit is written by Jeroen Buren
 | Toolkit | Moves | Status |
 | --- | --- | --- |
 | [VIRoleManager](https://github.com/pauldiee/VIRoleManager) | vCenter roles and their privileges | Tested against vSphere 9, and from vCenter 8.0 U3 into 9.1.1 (lab) |
-| [VITagManager](https://github.com/pauldiee/VITagManager) | Tag categories and tags, custom attributes, and per wave the tag assignments and attribute values on the VMs | Lab-tested from vCenter 8.0 U3 and VCF 9.0.2 into 9.1.1. Run with `-DryRun` first |
+| [VITagManager](https://github.com/pauldiee/VITagManager) | Tag categories and tags, custom attributes, and per wave the tag assignments and attribute values on the VMs | Lab-tested from vCenter 8.0 U3 and VCF 9.0.2 into 9.1.1; used at a customer. Run with `-DryRun` first |
 | [StoragePolicyManager](https://github.com/pauldiee/StoragePolicyManager) | VM storage policies (SPBM), incl. tag-based rules | Tested against vSphere 9, and from vCenter 8.0 U3 into 9.1.1 (lab) |
-| [VIFolderManager](https://github.com/pauldiee/VIFolderManager) | Folder trees (VM, host, datastore, network), which objects sit where, and permissions on folders | Lab-tested on VCF 9.1.1 and 9.0.2, and from vCenter 8.0 U3 into 9.1.1. Run with `-DryRun` first |
+| [VIFolderManager](https://github.com/pauldiee/VIFolderManager) | Folder trees (VM, host, datastore, network), which objects sit where, and permissions on folders | Lab-tested on VCF 9.1.1 and 9.0.2, and from vCenter 8.0 U3 into 9.1.1; used at a customer. Run with `-DryRun` first |
 | [VDSPortGroupManager](https://github.com/pauldiee/VDSPortGroupManager) | VDS port groups, also onto a switch with other uplink names (`-UplinkMap`, 1.2.0+) | Lab-tested on vCenter 9.1.1 and 9.0.2 |
 | [nsx-segment-migration](https://github.com/pauldiee/nsx-segment-migration) | NSX segments, segment profiles and their bindings | NSX 4.x and 9.x |
 | [NSXMigrationToolkit](https://github.com/jeroenburen/NSXMigrationToolkit), by Jeroen Buren | NSX distributed firewall: IP sets, services and service groups, security groups, context profiles, policies and rules, VM tags. Renames NSX-V-era IDs to their names, rolls an import back, and compares source and target | Written for an NSX 4 to NSX 9 migration; no Gateway Firewall. See his posts: [part 1](https://configmgr.nl/powershell/migrating-nsx-distributed-firewall-policies-the-right-way-a-powershell-toolkit/), [part 2](https://configmgr.nl/powershell/migrating-nsx-distributed-firewall-policies-part-2/), [part 3](https://configmgr.nl/powershell/migrating-nsx-distributed-firewall-policies-part-3/) |
