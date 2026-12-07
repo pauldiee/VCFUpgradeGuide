@@ -192,13 +192,53 @@ extension) can result in increased bandwidth requirements"*.
 ### 3. The IX and the ESX hosts
 
 Between the IX appliances and the ESX hosts, three flows show up later as
-migration errors. Test them by hand as well:
+migration errors. Test them by hand as well.
+
+**A shell on the IX.** The service mesh appliances have no SSH service of
+their own: you reach them through the Central CLI (CCLI) on the HCX
+Manager of the same site, which *"improves the security posture of the
+service mesh appliances by eliminating the need to run the SSH service on
+them"*
+([Using the Central CLI](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/workload-mobility/vmware-hcx-user-guide-vcf-9-0/vmware-hcx-troubleshooting/enabling-the-vmware-hcx-central-cli.html)):
+
+1. Start the SSH service on the HCX Manager if it's off: in the
+   Appliance Management, **Dashboard**, the **Services** tile, the
+   ellipsis next to **SSH Service**, **Start**
+   ([Starting the SSH Service](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/workload-mobility/vmware-hcx-user-guide-vcf-9-0/vmware-hcx-troubleshooting/enabling-ssh-on-the-vmware-hcx-manager.html)).
+   A VMRC session in the vSphere Client works too.
+2. Log in as `admin`. Switch to root (`su -`) only *"If requested to do
+   so by Support"*
+   ([Logging in to HCX Manager Shell](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/workload-mobility/vmware-hcx-user-guide-vcf-9-0/vmware-hcx-troubleshooting/logging-in-to-the-hcx-manager-shell.html)).
+3. Type `ccli`, then `list` to see the service mesh appliances with their
+   node IDs, `go <id>` for the IX, and `ssh`
+   ([Using Central CLI to Connect to Service Mesh Appliances](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/workload-mobility/vmware-hcx-user-guide-vcf-9-0/vmware-hcx-troubleshooting/using-central-cli-to-connect-to-vmware-hcx-services.html)).
+   `help` lists the commands.
+
+The target IX is reached from the target HCX Manager, the source IX from
+the source HCX Manager (the HCX Connector).
+
+**Which IPs.** From the IX, the traffic to the hosts leaves its management
+interface. On the hosts, 902 goes to the VMkernel tagged *vSphere
+Replication NFC* where there is one, and 443 to that VMkernel and the
+management IP. The planning guide has the sources
+([docs/38, Replication and NFC VMkernels](https://vcf-planning.hollebollevsan.nl/docs/38-hcx-migration/#replication-and-nfc-vmkernels-the-flow-goes-there-not-to-vmk0)).
+Test every host of the cluster, not one: a migration fails on the host
+that runs the VM.
+
+From the IX shell, `nc` was there for a TCP test (field, 2026-11-25):
+
+```bash
+# On the target IX: every target host, 443 and 902
+for h in <host-1> <host-2> <host-3>; do for p in 443 902; do nc -zv -w 5 $h $p; done; done
+# On the source IX: every source host, 902 (the way back)
+for h in <host-1> <host-2> <host-3>; do nc -zv -w 5 $h 902; done
+```
 
 | Flow | Test | Error when it's closed | Source |
 | --- | --- | --- | --- |
 | **Source ESX to source IX, 31031 and 32032** (unencrypted / encrypted) | From the ESX shell: `nc -zv <IX-IP> 31031` and `nc -zv <IX-IP> 32032`; and `vmkping -I vmkN -d -s 1472 <IX-IP>` (8972 for MTU 9000) | Bulk or RAV stuck at 0% base sync | [KB 319757](https://knowledge.broadcom.com/external/article/319757) |
-| **Target IX to target ESX, 443** | From the IX shell: `openssl s_client -connect <host-ip>:443` returns the certificate chain | *"Storage not accessible error observed"* | [KB 447075](https://knowledge.broadcom.com/external/article/447075) |
-| **IX to ESX, 902** (both sides: target for the way there, source for the way back) | From the IX shell, a TCP test to `<host-ip>:902`; diagnostics can pass while it's closed (KB 432334) | *"Storage not accessible error observed"*, forward in initial sync or on a reverse migration | [KB 432334](https://knowledge.broadcom.com/external/article/432334), [KB 393791](https://knowledge.broadcom.com/external/article/393791) |
+| **Target IX to target ESX, 443** | From the IX shell: `openssl s_client -connect <host-ip>:443` returns the certificate chain; `CONNECTED(00000003)` without a chain means it failed | *"Storage not accessible error observed"* | [KB 447075](https://knowledge.broadcom.com/external/article/447075) |
+| **IX to ESX, 902** (both sides: target for the way there, source for the way back) | From the IX shell: `nc -zv -w 5 <host-ip> 902`; diagnostics can pass while it's closed (KB 432334) | *"Storage not accessible error observed"*, forward in initial sync or on a reverse migration | [KB 432334](https://knowledge.broadcom.com/external/article/432334), [KB 393791](https://knowledge.broadcom.com/external/article/393791) |
 
 Does the VLAN reach the host at all? On the host, `esxcli network nic vlan
 stats set -e true -n vmnicN`, wait about 10 seconds, then `esxcli network
@@ -420,3 +460,9 @@ Read word for word on 2026-11-13.
   [KB 393791](https://knowledge.broadcom.com/external/article/393791)
 - [KB 344959](https://knowledge.broadcom.com/external/article/344959):
   Cross vCenter Migration and Clone requirements (what travels with the VM)
+- Read on 2026-12-06, for the shell on the IX (#180), VCF Operations HCX
+  user guide for VCF 9.1 (pages last updated 2026-12-03):
+  [Starting the SSH Service](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/workload-mobility/vmware-hcx-user-guide-vcf-9-0/vmware-hcx-troubleshooting/enabling-ssh-on-the-vmware-hcx-manager.html),
+  [Logging in to HCX Manager Shell](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/workload-mobility/vmware-hcx-user-guide-vcf-9-0/vmware-hcx-troubleshooting/logging-in-to-the-hcx-manager-shell.html),
+  [Using the Central CLI](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/workload-mobility/vmware-hcx-user-guide-vcf-9-0/vmware-hcx-troubleshooting/enabling-the-vmware-hcx-central-cli.html),
+  [Using Central CLI to Connect to Service Mesh Appliances](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/workload-mobility/vmware-hcx-user-guide-vcf-9-0/vmware-hcx-troubleshooting/using-central-cli-to-connect-to-vmware-hcx-services.html)

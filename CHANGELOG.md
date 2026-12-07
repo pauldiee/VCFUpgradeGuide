@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.3.1 – 2026-12-06
+- `docs/34` *3. The IX and the ESX hosts*: how to get a shell on the IX
+  (SSH service on HCX Manager, `admin`, `ccli`, `list`, `go <id>`, `ssh`;
+  read in the HCX guide for VCF 9.1), which IPs to test (IX management
+  interface to the NFC VMkernel and management IP), every host of the
+  cluster, and the 902 test made concrete with `nc` (field, 2026-11-25)
+  (#180).
+
 ## v3.3.0 – 2026-12-06
 - `docs/29` and `docs/30`: VITagManager and VIFolderManager have been
   used in a customer migration (field), next to the lab tests: *Tested on
