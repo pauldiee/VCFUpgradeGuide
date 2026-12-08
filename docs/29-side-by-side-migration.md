@@ -139,7 +139,11 @@ window, or it doesn't move at all.
   the disks, use cold migration, and update the other nodes with the new
   disk locations before powering them on
   ([KB 442091](https://knowledge.broadcom.com/external/article/442091)).
-  The whole cluster is down for that window.
+  The whole cluster is down for that window. A Bulk migration tried
+  anyway can look successful while the shared disk loses its multi-writer
+  flag and its data
+  ([KB 395196](https://knowledge.broadcom.com/external/article/395196);
+  see [docs/33](33-migrating-with-hcx.md)).
 - **Other HCX limits** from the same pages: physical-mode RDMs (*"cannot
   be migrated"* with Bulk; virtual-mode RDMs *"are converted to VMDKs at
   the destination"*), mounted ISO images, DirectPath I/O devices, virtual

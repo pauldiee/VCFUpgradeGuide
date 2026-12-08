@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.3.2 – 2026-12-08
+- `docs/33` *Shared disks* and `docs/29` *Moves only powered off*: an
+  HCX Bulk migration of an Oracle RAC VM can look successful while the
+  shared disk loses its multi-writer flag and its data; multi-writer at
+  the destination needs Eager Zeroed Thick (KB 395196). `docs/33` adds
+  the database-level alternative (new nodes plus Data Guard) (#181).
+
 ## v3.3.1 – 2026-12-06
 - `docs/34` *3. The IX and the ESX hosts*: how to get a shell on the IX
   (SSH service on HCX Manager, `admin`, `ccli`, `list`, `go <id>`, `ssh`;

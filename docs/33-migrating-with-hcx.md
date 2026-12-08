@@ -448,6 +448,16 @@ VM and any other cluster nodes"* that share the disks, use **Cold
 Migration**, and update the other nodes with the new disk locations
 before powering them on
 ([KB 442091](https://knowledge.broadcom.com/external/article/442091)).
+Don't try Bulk anyway: for an Oracle RAC VM *"the migration will appear
+to have succeeded"*, but *"the formerly shared disk will no longer have
+the multi-writer flag enabled. It will likely have corrupted or
+incomplete data as well."* A multi-writer disk at the destination must be
+Eager Zeroed Thick, *"a non-negotiable requirement for using the
+multi-writer flag"*
+([KB 395196](https://knowledge.broadcom.com/external/article/395196)).
+For a database cluster, building new nodes at the destination and moving
+the data with the database's own replication (for Oracle: Data Guard)
+avoids the cluster-wide window; that is the DBA's choice.
 
 **Kubernetes nodes, VMs protected by vSphere Replication.** Out of scope
 for a VM migration; see
