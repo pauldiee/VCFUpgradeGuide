@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.3.3 – 2026-12-08
+- `CLAUDE.md` *Git remotes*: GitLab URL updated to the moved project
+  (`sddc/vcf/vcfupgradeguide`) (#182).
+
 ## v3.3.2 – 2026-12-08
 - `docs/33` *Shared disks* and `docs/29` *Moves only powered off*: an
   HCX Bulk migration of an Oracle RAC VM can look successful while the

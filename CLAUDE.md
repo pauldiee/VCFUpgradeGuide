@@ -229,7 +229,7 @@ it is no longer where issues get filed.
 | Remote   | URL                                                               | Status                                                      |
 | -------- | ------------------------------------------------------------------ | -------------------------------------------------------------- |
 | `origin` | `https://github.com/pauldiee/VCFUpgradeGuide.git`                 | **Primary** – plain push/pull target, issue tracker; hosts docs.hollebollevsan.nl via GitHub Pages |
-| `gitlab` | `https://gitlab.msp.itq.eu/ugt_con_sddc_nl/vcfupgradeguide.git`   | Internal ITQ GitLab – internal Pages mirror only                |
+| `gitlab` | `https://gitlab.msp.itq.eu/sddc/vcf/vcfupgradeguide.git`          | Internal ITQ GitLab – internal Pages mirror only                |
 
 `main` tracks `origin/main` (GitHub). To push commits to both remotes use the
 `pushall` alias (configured locally on this repo):
