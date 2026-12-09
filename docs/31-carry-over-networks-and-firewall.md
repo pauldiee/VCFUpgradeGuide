@@ -752,7 +752,7 @@ The walkthrough below goes through it in nine steps:
 | [4.6](#46-import) | Import | `Import-NSX-DFW.ps1` | **Yes** |
 | [4.7](#47-compare-source-and-target) | Compare source and target | `Compare-NSX-Migration.ps1` | No |
 | [4.8](#48-groups-that-refer-to-hcx-extended-networks) | Groups that refer to HCX-extended networks | Read-only snippets, then by hand | Only through the import |
-| [4.9](#49-vm-tags-per-wave-phase-5) | VM tags, per wave (phase 5) | `Import-NSX-DFW.ps1 -ImportTags` | **Yes** |
+| [4.9](#49-vm-tags-per-wave-phase-5) | VM tags, per wave (phase 5) | With HCX: *Replicate Security Tags* in the Mobility Group; without HCX or as the fallback: `Import-NSX-DFW.ps1 -ImportTags` | **Yes** |
 
 Undo is at the end, in [4.10](#410-undo). With HCX network extension,
 [The DFW with HCX-extended networks](#the-dfw-with-hcx-extended-networks-phase-by-phase)
@@ -1300,13 +1300,26 @@ network HCX created.
 
 ### 4.9 VM tags, per wave (phase 5)
 
-NSX tags are what puts a VM into a tag-based security group. They can
-only be set on VMs that are on the target already: the import
-*"verifies that the VM's external ID (the vCenter UUID) exists in the
-destination NSX fabric inventory. If it doesn't, the VM is skipped with a
-warning."* (part 1).
+NSX tags are what puts a VM into a tag-based security group. They belong
+to a VM, so they go on per wave in phase 5, not in phase 3. The main
+import (4.5 and 4.6) leaves them out: its command has no `-ImportTags`,
+and the default is `$false` (script code). A tag-based group
+is imported like any other group and stays empty until VMs with its tags
+arrive (or the optional dummy VMs below).
 
-How the toolkit carries them (script code):
+**With HCX: HCX carries the tags.** Tick **Replicate Security Tags** in
+the Mobility Group, per group or per VM: it *"Replicates tags that are
+associated with a virtual machine undergoing migration"*
+([docs/33, what HCX carries over](33-migrating-with-hcx.md)). The tags
+then arrive with the VM, and per wave you only check them (Check below).
+The toolkit's tag import is only the fallback, for a VM whose tags
+didn't arrive, for example because it was migrated without the option.
+
+**Without HCX**, or as that fallback, the toolkit sets them after each
+wave. It can only set them on VMs that are on the target already: the
+import *"verifies that the VM's external ID (the vCenter UUID) exists in
+the destination NSX fabric inventory. If it doesn't, the VM is skipped
+with a warning."* (part 1). How it works (script code):
 
 - `NSX_VMTags.csv` has one row per tag: `VMDisplayName`, `ExternalId`,
   `TagScope`, `TagValue`. `ExternalId` is the vCenter instance UUID,
@@ -1316,19 +1329,9 @@ How the toolkit carries them (script code):
 - Skipped VMs count under *Skipped* in the summary, not as errors, so
   the exit code stays 0. Read the skip lines, not only the exit code.
 - With HCX, check in phase 4 that the test VM still has the same
-  instance UUID on the target, so the fallback below works for the
-  waves.
+  instance UUID on the target, so the fallback works for the waves.
 
-So this is not phase 3 work. Per wave in phase 5:
-
-**With HCX:** tick **Replicate Security Tags** in the Mobility Group, per
-group or per VM: it *"Replicates tags that are associated with a virtual
-machine undergoing migration"*
-([docs/33, what HCX carries over](33-migrating-with-hcx.md)). The tags
-then arrive with the VM, and you only check them. For a VM where they
-didn't arrive, use the import below.
-
-**Without HCX**, or as the fallback, after each wave:
+The run, per wave:
 
 1. run the import with only the tags:
 

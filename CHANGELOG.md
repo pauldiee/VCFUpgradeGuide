@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.3.9 – 2026-12-09
+- `docs/31` 4.9 now leads with HCX: with HCX, *Replicate Security Tags*
+  in the Mobility Group carries the NSX tags with the VM, and the
+  toolkit's tag import is the fallback (or the route without HCX). The
+  section says the main import leaves tags out, and the step-4 overview
+  row names both routes (#185).
+
 ## v3.3.8 – 2026-12-09
 - `docs/31` 4.8 *Check and complete segment_map.csv*: the script only
   reads `SourceId` and `TargetId`; a checked `check` row needs no change,
