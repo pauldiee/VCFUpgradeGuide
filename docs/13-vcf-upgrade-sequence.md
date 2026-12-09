@@ -708,7 +708,10 @@ to closure.
 - **Disaster Recovery** – re-test a recovery plan against the converged
   Protection and Recovery appliance.
 - **Backups** – reconfigure backup targets for the new appliances; re-verify
-  image-based / file-based backups run clean; take fresh baselines.
+  image-based / file-based backups run clean; take fresh baselines. From
+  9.1.1 the SDDC Manager backup no longer holds the credentials database:
+  add a regular credentials export, and check the recovery procedure
+  against [VCF Recovery Coordinator](36-vcf-recovery-coordinator.md).
 - **Fleet health** – SDDC Manager and VCF Operations report a healthy fleet;
   run a fresh precheck.
 - **What is still on the old version** – everything above covers the

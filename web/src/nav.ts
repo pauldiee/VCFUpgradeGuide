@@ -368,6 +368,15 @@ export const NAV: NavItem[] = [
     tracks: ['vcf'],
   },
   {
+    slug: '36-vcf-recovery-coordinator',
+    step: 'Tools · VCF only',
+    band: 'Troubleshooting & tools',
+    label: 'VCF Recovery Coordinator',
+    icon: 'shield-halved',
+    blurb: 'The PowerShell UI for VCF 9.1 instance backup and restore and fleet disaster recovery: which module per release, prerequisites, the backups it needs (credentials export from 9.1.1), and a lab walkthrough up to a loaded management domain recovery plan. VCF only.',
+    tracks: ['vcf'],
+  },
+  {
     slug: 'vxrail-addendum',
     step: 'Addendum',
     band: 'Hardware addenda',

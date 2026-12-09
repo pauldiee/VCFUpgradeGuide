@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.4.6 – 2026-12-09
+- New `docs/36` *VCF Recovery Coordinator*: the PowerShell UI for VCF 9.1
+  Instance Backup & Restore and Fleet Disaster Recovery. Which module per
+  release (TechDocs 9.0 vs 9.1), the TechDocs prerequisites, unsupported
+  topologies (Supervisor, VKS), the backups it needs (credentials export
+  from 9.1.1), the recovery plans, and a lab walkthrough (VCF 9.1.1.0200,
+  module 9.1.2.1003, no restore) with two UI screenshots, the 36 tasks of
+  Management Domain Recovery per thread, gotchas and what is not tested
+  yet. Linked from the `docs/13` post-upgrade backups check (#190).
+
 ## v3.4.5 – 2026-12-09
 - `tools/Update-NSXSegmentPaths.ps1` 1.1.1: a comma after the last
   `-InputFile` file now gives a clear error instead of *"Input file not

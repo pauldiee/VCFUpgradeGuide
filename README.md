@@ -134,6 +134,7 @@ the two track sequences above also sit in this band):
 | `docs/04-field-notes.md` | Known issues and gotchas from real VCF 5.2 to 9.x upgrades, grouped by phase | VCF, VVF, or standalone vSphere |
 | `docs/17-vdt-and-lsdoctor-diagnostics.md` | Self-service diagnostic tools – VDT for a general appliance health sweep, `lsdoctor` for VC Lookup Service / SSO / vmdir issues | VCF, VVF, or standalone vSphere |
 | `docs/21-vcf-inspector-fling.md` | VCF Inspector – a standalone VMware Fling for fleet-level pre-upgrade validation, deployment monitoring with stuck-task detection, and health diagnostics | **VCF only** (needs a VCF control-plane node) |
+| `docs/36-vcf-recovery-coordinator.md` | VCF Recovery Coordinator – the PowerShell UI for 9.1 instance backup and restore and fleet DR: module per release, prerequisites, required backups (credentials export from 9.1.1), lab walkthrough with screenshots up to a loaded management domain plan, gotchas | **VCF only** (reads an SDDC Manager backup) |
 
 **Hardware addenda:**
 
