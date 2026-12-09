@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.3.7 – 2026-12-09
+- `docs/31` 4.8: what to do after the matching snippet was unclear. The
+  snippet now also writes `segment_map.csv`, one row per source segment
+  with `TargetId` pre-filled and a `Status` (on target / check / choose /
+  look up); new subsection *Check and complete segment_map.csv* says per
+  status what to do, and the script example uses that file. The matching
+  snippet also runs in Windows PowerShell 5.1 (a one-candidate result
+  counted as 0 there).
+- `tools/Update-NSXSegmentPaths.ps1` 1.1.0: a mapping file saved by Excel
+  with `;` as separator is read; a segment already on the target is no
+  longer reported as unmapped (#184).
+
 ## v3.3.6 – 2026-12-09
 - `docs/31` 4.8: the snippets also work as separate `.ps1` files. The
   reference snippet writes `segment_refs.csv` and the matching snippet

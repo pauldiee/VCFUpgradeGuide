@@ -29,14 +29,17 @@
     it writes a copy with -OutputSuffix, plus one list of every change.
 
     MAPPING FILE (-MappingFile), either of:
-      SourceId, TargetId          a mapping made or checked by hand
-      SegmentId, TargetCandidate  segment_references.csv from the segment
-                                  comparison on docs.hollebollevsan.nl
-                                  (docs/31, step 4.8); rows with no candidate
-                                  or with several ("a; b") are skipped with a
-                                  warning
-    The mapping is applied as given: check it first. A source ID mapped to
-    two different target IDs stops the script.
+      SourceId, TargetId          segment_map.csv from docs/31 step 4.8 on
+                                  docs.hollebollevsan.nl, checked and
+                                  completed by hand, or any CSV with these
+                                  two columns (other columns are ignored)
+      SegmentId, TargetCandidate  segment_references.csv from the same page,
+                                  used as is (nothing checked by hand)
+    Rows with an empty target, or with several candidates ("a; b"), are
+    skipped with a warning; rows where the target equals the source need no
+    change. The columns may be separated by ',' or ';' (Excel with
+    European regional settings). The mapping is applied as given: check it
+    first. A source ID mapped to two different target IDs stops the script.
 
     WARNINGS
       - A replaced path followed by /ports/<id> points at a segment port: the
@@ -73,11 +76,12 @@
     the changed copies.
 
 .EXAMPLE
-    .\Update-NSXSegmentPaths.ps1 -MappingFile .\segment_references.csv `
-        -InputFile .\import\NSX_Groups_sanitized.csv, .\import\NSX_Policies_sanitized.csv, .\import\NSX_Rules_sanitized.csv -DryRun
+    .\Update-NSXSegmentPaths.ps1 -MappingFile .\segment_map.csv `
+        -InputFile .\import\NSX_Groups_sanitized.csv, .\import\NSX_Policies_sanitized.csv, .\import\NSX_Rules_sanitized.csv `
+        -ChangesFile .\segment_path_changes.csv -DryRun
 
-    Logs every path it would replace and writes segment_path_changes.csv
-    next to the groups file. No copies are written.
+    Logs every path it would replace and writes segment_path_changes.csv.
+    No copies are written.
 
 .EXAMPLE
     .\Update-NSXSegmentPaths.ps1 -MappingFile .\segment_map.csv `
@@ -87,7 +91,7 @@
 
 .NOTES
     Script  : Update-NSXSegmentPaths.ps1
-    Version : 1.0.0
+    Version : 1.1.0
     Author  : Paul van Dieen
     Blog    : https://www.hollebollevsan.nl
     Requires: PowerShell 5.1+ (Windows PowerShell) or PowerShell 7+.
@@ -102,6 +106,8 @@
 #>
 
 <# CHANGELOG
+    v1.1.0  2026-12-09  Paul van Dieen  Mapping file may use ';' as separator (Excel, European regional settings); help describes segment_map.csv;
+                                        a segment already on the target (target = source) is no longer reported as unmapped
     v1.0.0  2026-12-09  Paul van Dieen  Initial release: replace segment paths in a DFW export from a mapping file
 #>
 
@@ -115,7 +121,7 @@ param(
     [switch]$DryRun
 )
 
-$scriptVersion = '1.0.0'
+$scriptVersion = '1.1.0'
 $scriptAuthor  = 'Paul van Dieen'
 $scriptBlogUrl = 'https://www.hollebollevsan.nl'
 
@@ -165,7 +171,13 @@ function Read-SegmentMap {
     #            Skipped = number of source IDs left out }
     param([Parameter(Mandatory)][string]$Path)
 
-    $rows = @(Import-Csv -Path $Path -Encoding UTF8)
+    # Excel with European regional settings saves CSV with ';' between the
+    # columns: take ';' when the header line has no ',' but does have ';'.
+    $header = [string](Get-Content -LiteralPath $Path -TotalCount 1 -Encoding UTF8)
+    $delim  = if (-not $header.Contains(',') -and $header.Contains(';')) { ';' } else { ',' }
+    if ($delim -eq ';') { Write-Log "Mapping: columns separated by ';' (saved by Excel)." }
+
+    $rows = @(Import-Csv -LiteralPath $Path -Delimiter $delim -Encoding UTF8)
     if ($rows.Count -eq 0) { throw "The mapping file is empty: $Path" }
 
     $cols = @($rows[0].PSObject.Properties.Name)
@@ -182,6 +194,7 @@ function Read-SegmentMap {
 
     $map    = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
     $warned = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    $same   = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
 
     foreach ($r in $rows) {
         $src = "$($r.$srcCol)".Trim()
@@ -195,7 +208,7 @@ function Read-SegmentMap {
             }
             continue
         }
-        if ($src -ceq $tgt) { continue }
+        if ($src -ceq $tgt) { [void]$same.Add($src); continue }
 
         if ($map.ContainsKey($src)) {
             if ($map[$src] -cne $tgt) { throw "The mapping file maps '$src' to both '$($map[$src])' and '$tgt'." }
@@ -206,8 +219,10 @@ function Read-SegmentMap {
 
     # segment_references.csv repeats IDs: an ID with a target in one row and
     # no target in another is mapped, so it doesn't count as skipped.
-    $skipped = @($warned | Where-Object { -not $map.ContainsKey($_) }).Count
-    return @{ Map = $map; Skipped = $skipped }
+    $skipped = @($warned | Where-Object { -not $map.ContainsKey($_) -and -not $same.Contains($_) }).Count
+    # Same = IDs that already exist on the target (target equals source):
+    # no change needed, and not reported as unmapped.
+    return @{ Map = $map; Skipped = $skipped; Same = $same }
 }
 
 # ─────────────────────────────────────────────────────────────
@@ -245,6 +260,7 @@ try {
     $mapRegex = [regex]::new("(?:/infra/tier-1s/[^/""]+|/infra)/segments/(?<id>$alternation)(?=[/"";\s]|$)")
     $anyRegex = [regex]::new('/segments/(?<id>[^/";\s]+)')
     $targets  = [System.Collections.Generic.HashSet[string]]::new([string[]]@($map.Values), [System.StringComparer]::Ordinal)
+    foreach ($id in $m.Same) { [void]$targets.Add($id) }
     $unmapped = [System.Collections.Generic.Dictionary[string, int]]::new([System.StringComparer]::Ordinal)
     $changes  = [System.Collections.Generic.List[object]]::new()
     $evaluator = { param($hit) '/infra/segments/' + $map[$hit.Groups['id'].Value] }

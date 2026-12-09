@@ -1083,8 +1083,9 @@ The work for the groups you noted in 4.4, in order:
 | --- | --- | --- |
 | 1 | [Extend first, where you can](#extend-first-where-you-can) | HCX only |
 | 2 | [Find the references and the target IDs](#find-the-references-and-the-target-ids) | No (read-only snippets) |
-| 3 | [Correct the paths with Update-NSXSegmentPaths.ps1](#correct-the-paths-with-update-nsxsegmentpathsps1) | Copies of the CSV files only |
-| 4 | [Networks that are extended later](#networks-that-are-extended-later) | The target, through the import |
+| 3 | [Check and complete segment_map.csv](#check-and-complete-segment_mapcsv) | No (you edit one CSV) |
+| 4 | [Correct the paths with Update-NSXSegmentPaths.ps1](#correct-the-paths-with-update-nsxsegmentpathsps1) | Copies of the CSV files only |
+| 5 | [Networks that are extended later](#networks-that-are-extended-later) | The target, through the import |
 
 #### Why the corrected paths last past the cutover
 
@@ -1104,8 +1105,11 @@ then exists when the groups arrive, and you can look up its ID.
 
 #### Find the references and the target IDs
 
-Three read-only snippets (PowerShell 7). The first reads both NSX
-Managers through the Policy API; the other two only work on files.
+Three read-only snippets. The first reads both NSX Managers through the
+Policy API and needs PowerShell 7; the other two only work on files and
+also run in Windows PowerShell 5.1. Each can be saved as its own `.ps1`
+file: they pass their results on through CSV files in
+`<working-folder>\dfw`.
 
 1. **List the segments on both sides.** This read-only snippet
    (PowerShell 7, NSX Policy API) writes one CSV per NSX Manager with
@@ -1152,7 +1156,10 @@ Managers through the Policy API; the other two only work on files.
 
 3. **Match each source segment to the network HCX created.** For every
    reference, this looks up the source segment's name and the target
-   segments whose name contains it:
+   segments whose name contains it. It writes two files:
+   `segment_references.csv` (one row per reference, to see which object
+   uses which segment) and `segment_map.csv` (one row per source
+   segment, the file you complete in the next section):
 
    ```powershell
    $refs   = Import-Csv '<working-folder>\dfw\segment_refs.csv'
@@ -1162,7 +1169,7 @@ Managers through the Policy API; the other two only work on files.
    $targetById = @{}; $target | ForEach-Object { $targetById[$_.id] = $_ }
    $refs | ForEach-Object {
      $name  = $sourceById[$_.SegmentId].display_name
-     $cands = if ($name) { @($target | Where-Object { $_.display_name -like "*$([WildcardPattern]::Escape($name))*" }) } else { @() }
+     $cands = @(if ($name) { $target | Where-Object { $_.display_name -like "*$([WildcardPattern]::Escape($name))*" } })
      $_ | Add-Member -PassThru -NotePropertyMembers ([ordered]@{
        SourceName      = $name
        OnTarget        = $targetById.ContainsKey($_.SegmentId)
@@ -1171,21 +1178,46 @@ Managers through the Policy API; the other two only work on files.
        TargetName      = ($cands.display_name -join '; ')
      })
    } | Export-Csv '<working-folder>\dfw\segment_references.csv' -NoTypeInformation -Encoding utf8
+
+   # One row per source segment; TargetId is filled in where the answer is clear
+   Import-Csv '<working-folder>\dfw\segment_references.csv' | Group-Object SegmentId | ForEach-Object {
+     $r = $_.Group[0]
+     [pscustomobject]@{
+       SourceId   = $_.Name
+       SourceName = $r.SourceName
+       TargetId   = if ($r.OnTarget -eq 'True') { $_.Name } elseif ($r.CandidateCount -eq '1') { $r.TargetCandidate } else { '' }
+       Candidates = $r.TargetCandidate
+       Status     = if ($r.OnTarget -eq 'True') { 'on target' } elseif ($r.CandidateCount -eq '1') { 'check' } elseif ([int]$r.CandidateCount -gt 1) { 'choose' } else { 'look up' }
+       References = $_.Count
+     }
+   } | Sort-Object Status, SourceName | Export-Csv '<working-folder>\dfw\segment_map.csv' -NoTypeInformation -Encoding utf8
    ```
 
-   Read `segment_references.csv` per row:
+#### Check and complete segment_map.csv
 
-   | Result | Meaning | What you do |
-   | --- | --- | --- |
-   | `OnTarget` True | The target has a segment with the same ID | Nothing |
-   | `CandidateCount` 1 | Most likely the network HCX created | Check it, for example against the VLAN in the source list |
-   | `CandidateCount` more than 1 | The source name also occurs in other names (`web` in `web-prod`) | Pick the right one by hand |
-   | `CandidateCount` 0 | Not extended yet, or HCX used another name | Look it up by hand, or see [Networks that are extended later](#networks-that-are-extended-later) |
+`segment_map.csv` is the mapping the script uses: per source segment,
+`TargetId` says which target segment its paths must point at. Open it in
+Excel and go through it by `Status`:
 
-   Where a row needs a choice, write the result as a small CSV with the
-   columns `SourceId,TargetId`, one row per source segment. Where every
-   row has one checked candidate, `segment_references.csv` itself can
-   serve as the mapping.
+| Status | What it means | What you do |
+| --- | --- | --- |
+| `on target` | The target has a segment with the same ID; `TargetId` equals `SourceId` | Nothing; the script leaves these alone |
+| `check` | Exactly one target segment has the source name in its name; it's in `TargetId` | Confirm it's the right network, for example against the VLAN or subnet of the source segment in `segments_<source-nsx>.csv`. Wrong: put the right ID in `TargetId` |
+| `choose` | Several target segments match (`web` is also in `web-prod`); they're in `Candidates` | Put the right ID in `TargetId` |
+| `look up` | No target segment matches | Find the network in the target NSX Manager and put its ID in `TargetId`. Not extended yet: leave `TargetId` empty, see [Networks that are extended later](#networks-that-are-extended-later) |
+
+The target ID is the `id` column of `segments_<target-nsx>.csv`, not the
+name; for HCX segments the two often differ. A row with an empty
+`TargetId` is skipped by the script with a warning, and its paths stay
+as they are.
+
+**Saving from Excel.** Save as CSV. Excel with Dutch (or other European)
+regional settings separates the columns with `;` instead of `,`; the
+script recognises both (from version 1.1.0). `References` shows how many
+objects use each segment, `segment_references.csv` which ones.
+
+**Check.** Every row has `on target`, a confirmed `TargetId`, or an empty
+`TargetId` for a network that is extended later.
 
 #### Correct the paths with Update-NSXSegmentPaths.ps1
 
@@ -1200,11 +1232,13 @@ data on both PowerShell versions; first field use is pending.
 
 What it does (script help):
 
-- It takes the mapping: either `SourceId,TargetId`, or
-  `segment_references.csv` from the snippet above (columns `SegmentId`
-  and `TargetCandidate`). Rows with no candidate, or with several
-  (`a; b`), are skipped with a warning. A source ID mapped to two
-  different target IDs stops the script.
+- It takes the mapping from `segment_map.csv` (columns `SourceId` and
+  `TargetId`; other columns are ignored, `,` or `;` as separator). Rows
+  with an empty `TargetId` are skipped with a warning; rows where
+  `TargetId` equals `SourceId` need no change. A source ID mapped to two
+  different target IDs stops the script. (It also accepts
+  `segment_references.csv` directly, but then nothing is checked by
+  hand.)
 - In every column of every row it replaces `/segments/<source-id>` with
   `/infra/segments/<target-id>`, in one pass, so a target ID that equals
   another source ID isn't replaced twice. A Tier-1-scoped source path
@@ -1221,7 +1255,7 @@ What it does (script help):
    of changes:
 
    ```powershell
-   .\Update-NSXSegmentPaths.ps1 -MappingFile <working-folder>\dfw\segment_references.csv `
+   .\Update-NSXSegmentPaths.ps1 -MappingFile <working-folder>\dfw\segment_map.csv `
      -InputFile <working-folder>\dfw\import\NSX_Groups_sanitized.csv, `
                 <working-folder>\dfw\import\NSX_Policies_sanitized.csv, `
                 <working-folder>\dfw\import\NSX_Rules_sanitized.csv `
@@ -1596,7 +1630,8 @@ Checked on 2026-11-13.
   /policy/api/v1/infra/segments` (paged with `cursor`), the endpoint
   nsx-segment-migration uses; the snippets and
   [Update-NSXSegmentPaths.ps1](https://github.com/pauldiee/VCFUpgradeGuide/blob/main/tools/Update-NSXSegmentPaths.ps1)
-  1.0.0 were written for a field migration on 2026-12-09
+  1.1.0 were written for a field migration on 2026-12-09 (tested on test
+  data in PowerShell 7 and Windows PowerShell 5.1)
 - Toolkit READMEs:
   [VDSPortGroupManager](https://github.com/pauldiee/VDSPortGroupManager) 1.4.0 (read 2026-11-16; the folder prompt in 2.4 from 1.6.0 and the VM vNIC pool fix and failure summary from 1.6.1, read 2026-11-18; private VLAN port groups from 1.7.2, read 2026-11-26),
   [nsx-segment-migration](https://github.com/pauldiee/nsx-segment-migration)
