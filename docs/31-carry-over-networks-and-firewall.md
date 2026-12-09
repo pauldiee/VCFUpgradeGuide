@@ -1206,6 +1206,11 @@ Excel and go through it by `Status`:
 | `choose` | Several target segments match (`web` is also in `web-prod`); they're in `Candidates` | Put the right ID in `TargetId` |
 | `look up` | No target segment matches | Find the network in the target NSX Manager and put its ID in `TargetId`. Not extended yet: leave `TargetId` empty, see [Networks that are extended later](#networks-that-are-extended-later) |
 
+The script only reads `SourceId` and `TargetId`; `Status` and the other
+columns are there for you. So a `check` row that turns out right needs no
+change: its `TargetId` is used as it is. To keep track, you can set
+`Status` to `ok` once checked.
+
 The target ID is the `id` column of `segments_<target-nsx>.csv`, not the
 name; for HCX segments the two often differ. A row with an empty
 `TargetId` is skipped by the script with a warning, and its paths stay

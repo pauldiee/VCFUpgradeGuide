@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.3.8 – 2026-12-09
+- `docs/31` 4.8 *Check and complete segment_map.csv*: the script only
+  reads `SourceId` and `TargetId`; a checked `check` row needs no change,
+  `Status` is for your own tracking (#184).
+
 ## v3.3.7 – 2026-12-09
 - `docs/31` 4.8: what to do after the matching snippet was unclear. The
   snippet now also writes `segment_map.csv`, one row per source segment
