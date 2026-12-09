@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.4.5 – 2026-12-09
+- `tools/Update-NSXSegmentPaths.ps1` 1.1.1: a comma after the last
+  `-InputFile` file now gives a clear error instead of *"Input file not
+  found: -ChangesFile"*; `docs/31` 4.8 says to put commas only between
+  the files (#189).
+- `docs/31` 4.6: the *"Duplicate sequence numbers for policies detected"*
+  banner after the import, where the duplicates come from (source or a
+  policy already on the target), how to find them, *Revise Sequence
+  Numbers*, and the `sequence_number` MISMATCH it gives in 4.7.
+
 ## v3.4.4 – 2026-12-09
 - `docs/31` 4.7: what the comparison writes and how the HTML report
   looks (file names, header and overall status, tiles, summary, review

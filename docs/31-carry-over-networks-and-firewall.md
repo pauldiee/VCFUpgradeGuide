@@ -1037,9 +1037,38 @@ what you kept in 4.4.
    target is logged as NOT FOUND (*"different NSX version?"*, script
    code). The undo in 4.10 doesn't take these changes back.
 
+**Banner: "Duplicate sequence numbers for policies detected".** The
+NSX Manager UI of the target can show this after the import (seen at a
+customer, 2026-12-09), with a *Revise Sequence Numbers* link. The import
+writes each policy with the `sequence_number` from the export, as it was
+on the source (script code). Two policies end up with the same number
+when the source already had duplicates, or when an imported policy gets
+the number of a policy that was already on the target. Find out which,
+before you change anything:
+
+```powershell
+# On the source, from the export (offline)
+Import-Csv '<working-folder>\dfw\NSX_Policies.csv' |
+  Group-Object SequenceNumber | Where-Object Count -gt 1 |
+  Select-Object @{n='Seq';e={$_.Name}}, @{n='Policies';e={($_.Group | ForEach-Object { "$($_.DisplayName) [$($_.Category)]" }) -join ', '}}
+
+# On the target, read-only (PowerShell 7)
+$c = Get-Credential
+$r = Invoke-RestMethod "https://<target-nsx>/policy/api/v1/infra/domains/default/security-policies" -Credential $c -Authentication Basic -SkipCertificateCheck
+$r.results | Group-Object sequence_number | Where-Object Count -gt 1 |
+  Select-Object @{n='Seq';e={$_.Name}}, @{n='Policies';e={($_.Group | ForEach-Object { "$($_.display_name) [$($_.category)]" }) -join ', '}}
+```
+
+Then check the order per category against the source, especially where
+a deny or drop rule is involved, and use *Revise Sequence Numbers* when
+the order is right; check the order once more afterwards. The policies
+that get a new number show as a MISMATCH on `sequence_number` in 4.7:
+explain those in writing. We haven't read Broadcom's KB articles on
+this banner verbatim yet.
+
 **Check.** The log shows no failures, and in the NSX Manager UI of the
 target the policies appear in the right order under Security →
-Distributed Firewall.
+Distributed Firewall, without the duplicate sequence numbers banner.
 
 ### 4.7 Compare source and target
 
@@ -1339,6 +1368,14 @@ What it does (script help):
 
    `-ChangesFile` keeps the list of changes out of the import folder
    (by default it lands next to the first input file).
+
+   **Commas only between the files.** If you leave out one of the three
+   files, also remove the comma at the end of the line before it: after
+   the last file there is no comma. With a comma too many, PowerShell
+   passes the next parameter name as one more file, and the script stops
+   with *"'-ChangesFile' was passed as an input file: there is a comma
+   after the last file in -InputFile"* (1.1.1; earlier versions said
+   *"Input file not found: -ChangesFile"*).
 
 2. **Check `segment_path_changes.csv`**: every old path has the target
    ID you expect, and every warning is explained.
@@ -1714,8 +1751,11 @@ Checked on 2026-11-13.
   /policy/api/v1/infra/segments` (paged with `cursor`), the endpoint
   nsx-segment-migration uses; the snippets and
   [Update-NSXSegmentPaths.ps1](https://github.com/pauldiee/VCFUpgradeGuide/blob/main/tools/Update-NSXSegmentPaths.ps1)
-  1.1.0 were written for a field migration on 2026-12-09 (tested on test
+  1.1.1 were written for a field migration on 2026-12-09 (tested on test
   data in PowerShell 7 and Windows PowerShell 5.1)
+- Duplicate sequence numbers banner in 4.6: seen at a customer after the
+  import (2026-12-09); sequence numbers taken over from the export
+  (`Import-NSX-DFW.ps1` code); Broadcom KBs not yet read verbatim
 - Toolkit READMEs:
   [VDSPortGroupManager](https://github.com/pauldiee/VDSPortGroupManager) 1.4.0 (read 2026-11-16; the folder prompt in 2.4 from 1.6.0 and the VM vNIC pool fix and failure summary from 1.6.1, read 2026-11-18; private VLAN port groups from 1.7.2, read 2026-11-26),
   [nsx-segment-migration](https://github.com/pauldiee/nsx-segment-migration)

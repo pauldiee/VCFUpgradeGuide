@@ -91,13 +91,13 @@
 
 .NOTES
     Script  : Update-NSXSegmentPaths.ps1
-    Version : 1.1.0
+    Version : 1.1.1
     Author  : Paul van Dieen
     Blog    : https://www.hollebollevsan.nl
     Requires: PowerShell 5.1+ (Windows PowerShell) or PowerShell 7+.
               No NSX connection, no modules.
     Tested  : test data on PowerShell 7 and Windows PowerShell 5.1
-              (2026-12-09); not yet on a real export.
+              (2026-12-09).
     Credits : The CSV layout (RawJson column) is the export format of
               NSXMigrationToolkit by Jeroen Buren,
               https://github.com/jeroenburen/NSXMigrationToolkit. This script
@@ -106,6 +106,7 @@
 #>
 
 <# CHANGELOG
+    v1.1.1  2026-12-09  Paul van Dieen  Clear error when a comma after the last -InputFile file passed the next parameter name as a file
     v1.1.0  2026-12-09  Paul van Dieen  Mapping file may use ';' as separator (Excel, European regional settings); help describes segment_map.csv;
                                         a segment already on the target (target = source) is no longer reported as unmapped
     v1.0.0  2026-12-09  Paul van Dieen  Initial release: replace segment paths in a DFW export from a mapping file
@@ -121,7 +122,7 @@ param(
     [switch]$DryRun
 )
 
-$scriptVersion = '1.1.0'
+$scriptVersion = '1.1.1'
 $scriptAuthor  = 'Paul van Dieen'
 $scriptBlogUrl = 'https://www.hollebollevsan.nl'
 
@@ -240,6 +241,13 @@ $stats = [ordered]@{
 }
 
 try {
+    # A comma after the last file ("a.csv, `" on the line before -ChangesFile)
+    # makes PowerShell pass the next parameter name as one more input file.
+    foreach ($f in $InputFile) {
+        if ($f -match '^-\w') {
+            throw "'$f' was passed as an input file: there is a comma after the last file in -InputFile. Put commas only between the files."
+        }
+    }
     foreach ($f in $InputFile) { if (-not (Test-Path -LiteralPath $f)) { throw "Input file not found: $f" } }
     if (-not (Test-Path -LiteralPath $MappingFile)) { throw "Mapping file not found: $MappingFile" }
     if (-not $ChangesFile) {

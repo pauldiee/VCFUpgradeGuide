@@ -153,7 +153,7 @@ the two track sequences above also sit in this band):
 
 | Script | Version | Purpose |
 | --- | --- | --- |
-| `tools/Update-NSXSegmentPaths.ps1` | 1.1.0 | Offline: points the segment paths in an NSX DFW export (NSXMigrationToolkit CSV files) to the target segment IDs from a mapping file (`segment_map.csv`, `,` or `;`), for HCX-extended networks; `-DryRun`; described in `docs/31` 4.8 |
+| `tools/Update-NSXSegmentPaths.ps1` | 1.1.1 | Offline: points the segment paths in an NSX DFW export (NSXMigrationToolkit CSV files) to the target segment IDs from a mapping file (`segment_map.csv`, `,` or `;`), for HCX-extended networks; `-DryRun`; described in `docs/31` 4.8 |
 
 ## Web version
 
