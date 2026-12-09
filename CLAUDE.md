@@ -118,7 +118,7 @@ here – see the Related repo section in `README.md`.
 | `docs/14-standalone-vvf-upgrade.md` | The standalone-VVF 6-step manual procedure, no VCF Management Services (**VVF only**) – ditto |
 | `docs/vxrail-addendum.md` | Dell VxRail-specific extra steps, on top of the general flow (hardware addendum; **VCF only**) |
 | `reference/`          | Pinned reference material (Dell/VMware docs, KBs, etc.)        |
-| `tools/`              | Helper scripts, if any get added                               |
+| `tools/`              | PowerShell scripts described in the docs (version table in `README.md`); `web/package.json` prebuild copies `tools/*.ps1` to `web/public/scripts/`, served as `<site>/scripts/<name>.ps1` |
 | `web/`                | ITQ-branded Astro site rendering `docs/` in place, dual-deployed (public + internal); `src/pages/{vcf,vvf,vsphere}.astro` are the three track landing pages |
 | `.gitlab-ci.yml`      | Internal GitLab Pages deploy                                   |
 | `.github/workflows/pages.yml` | Public GitHub Pages deploy – docs.hollebollevsan.nl      |

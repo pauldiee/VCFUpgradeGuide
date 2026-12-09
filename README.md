@@ -146,8 +146,14 @@ the two track sequences above also sit in this band):
 | Path              | Purpose                                                |
 | ----------------- | ------------------------------------------------------- |
 | `reference/`      | Pinned reference material                                |
-| `tools/`          | Helper scripts, if any get added                         |
+| `tools/`          | PowerShell scripts described in the docs, see below; the site serves them under `/scripts/` |
 | `web/`            | ITQ-branded Astro site rendering `docs/` in place        |
+
+### PowerShell tools (`tools/`)
+
+| Script | Version | Purpose |
+| --- | --- | --- |
+| `tools/Update-NSXSegmentPaths.ps1` | 1.0.0 | Offline: points the segment paths in an NSX DFW export (NSXMigrationToolkit CSV files) to the target segment IDs from a mapping file, for HCX-extended networks; `-DryRun`; described in `docs/31` 4.8 |
 
 ## Web version
 

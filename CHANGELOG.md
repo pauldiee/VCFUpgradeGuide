@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.3.5 – 2026-12-09
+- New script `tools/Update-NSXSegmentPaths.ps1` 1.0.0, served at
+  `/scripts/Update-NSXSegmentPaths.ps1`: replaces `/segments/<source-id>`
+  in an NSX DFW export with the target segment IDs from a mapping file
+  (`SourceId,TargetId` or `segment_references.csv`), writes copies and a
+  list of changes, warns about segment port paths and unmapped IDs;
+  `-DryRun`. Standalone, no NSXMigrationToolkit code.
+- `docs/31` 4.8 split into subsections (in *On this page*): why the paths
+  last past the cutover, extend first, find the references and the
+  target IDs, correct the paths with the script, networks extended
+  later.
+- `README.md`: version table for `tools/`; `CLAUDE.md`: how `tools/` is
+  served (#184).
+
 ## v3.3.4 – 2026-12-09
 - `docs/31` 4.8: read-only PowerShell 7 snippets to list the segments on
   source and target, collect every segment reference in the import set,

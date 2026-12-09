@@ -1074,26 +1074,40 @@ code), so the rest of the import is not held up. A rule's *applied to* can't poi
 a segment directly: NSX 9.1.1 answers *"Valid values are groups or
 labels pointing to groups"* (same test), so groups are the only place to
 correct. This page doesn't yet confirm what HCX names the network on
-the target; step 4 below assumes the target name contains the source
-network's name, and you check every match by hand.
+the target; the matching below assumes the target name contains the
+source network's name, and you check every match by hand.
 
-**The corrected paths last past the cutover.** Unextending removes the L2
-path, not the target segment
+The work for the groups you noted in 4.4, in order:
+
+| | What | Changes something? |
+| --- | --- | --- |
+| 1 | [Extend first, where you can](#extend-first-where-you-can) | HCX only |
+| 2 | [Find the references and the target IDs](#find-the-references-and-the-target-ids) | No (read-only snippets) |
+| 3 | [Correct the paths with Update-NSXSegmentPaths.ps1](#correct-the-paths-with-update-nsxsegmentpathsps1) | Copies of the CSV files only |
+| 4 | [Networks that are extended later](#networks-that-are-extended-later) | The target, through the import |
+
+#### Why the corrected paths last past the cutover
+
+Unextending removes the L2 path, not the target segment
 ([docs/35, Unextend](35-cutover-and-clean-up.md#unextend)), and an NSX
 object's ID is part of its path and can't be changed afterwards (only
 its display name can), so the segment keeps the ID you point the groups
-at. By default it stays
-disconnected from its gateway after the unextend, unless you tick
-**Connect cloud network**; that is a routing question for docs/35, not
-for the DFW.
+at. By default it stays disconnected from its gateway after the
+unextend, unless you tick **Connect cloud network**; that is a routing
+question for docs/35, not for the DFW.
 
-So, for the groups you noted in 4.4:
+#### Extend first, where you can
 
-1. **Extend first, where you can.** HCX is paired in phase 1, so the
-   networks marked "HCX extend" can be extended in phase 3, before the
-   DFW import (4.5). The target network then exists when the groups
-   arrive.
-2. **List the segments on both sides.** This read-only snippet
+HCX is paired in phase 1, so the networks marked "HCX extend" can be
+extended in phase 3, before the DFW import (4.5). The target network
+then exists when the groups arrive, and you can look up its ID.
+
+#### Find the references and the target IDs
+
+Three read-only snippets (PowerShell 7). The first reads both NSX
+Managers through the Policy API; the other two only work on files.
+
+1. **List the segments on both sides.** This read-only snippet
    (PowerShell 7, NSX Policy API) writes one CSV per NSX Manager with
    every segment's ID, name and path. Run it once with the source and
    once with the target NSX Manager:
@@ -1114,7 +1128,7 @@ So, for the groups you noted in 4.4:
    ```
 
    Compare the row count with the segments in the NSX Manager UI.
-3. **Find every segment reference in the import set.** Offline, from the
+2. **Find every segment reference in the import set.** Offline, from the
    groups, policies and rules files in the import folder (the `RawJson`
    column):
 
@@ -1130,7 +1144,7 @@ So, for the groups you noted in 4.4:
    $refs | Group-Object SegmentId | Select-Object Count, Name
    ```
 
-4. **Match each source segment to the network HCX created.** For every
+3. **Match each source segment to the network HCX created.** For every
    reference, this looks up the source segment's name and the target
    segments whose name contains it:
 
@@ -1159,19 +1173,73 @@ So, for the groups you noted in 4.4:
    | `OnTarget` True | The target has a segment with the same ID | Nothing |
    | `CandidateCount` 1 | Most likely the network HCX created | Check it, for example against the VLAN in the source list |
    | `CandidateCount` more than 1 | The source name also occurs in other names (`web` in `web-prod`) | Pick the right one by hand |
-   | `CandidateCount` 0 | Not extended yet, or HCX used another name | Look it up by hand, or see point 6 |
+   | `CandidateCount` 0 | Not extended yet, or HCX used another name | Look it up by hand, or see [Networks that are extended later](#networks-that-are-extended-later) |
 
-5. **Correct the paths before the import.** In the files in the import
-   folder, replace `/segments/<source-id>` with `/segments/<target-id>`
-   in the `RawJson` column, for every confirmed match. The import only
-   reads `RawJson`; the other columns are for you. A path that goes on
-   with `/ports/<id>` points at a segment port, whose ID is different on
-   the target: check that one by hand.
-6. **A network that can only be extended later:** keep its groups, and
+   Where a row needs a choice, write the result as a small CSV with the
+   columns `SourceId,TargetId`, one row per source segment. Where every
+   row has one checked candidate, `segment_references.csv` itself can
+   serve as the mapping.
+
+#### Correct the paths with Update-NSXSegmentPaths.ps1
+
+**Download:**
+[Update-NSXSegmentPaths.ps1](https://docs.hollebollevsan.nl/scripts/Update-NSXSegmentPaths.ps1)
+([source on GitHub](https://github.com/pauldiee/VCFUpgradeGuide/blob/main/tools/Update-NSXSegmentPaths.ps1)).
+A separate script from this site, not part of Jeroen Buren's toolkit: it
+reads the toolkit's CSV files (the `RawJson` column) and contains none of
+its code. It runs on Windows PowerShell 5.1 or PowerShell 7, needs no
+modules and no NSX connection, and changes nothing in NSX. Tested on test
+data on both PowerShell versions; first field use is pending.
+
+What it does (script help):
+
+- It takes the mapping: either `SourceId,TargetId`, or
+  `segment_references.csv` from the snippet above (columns `SegmentId`
+  and `TargetCandidate`). Rows with no candidate, or with several
+  (`a; b`), are skipped with a warning. A source ID mapped to two
+  different target IDs stops the script.
+- In every column of every row it replaces `/segments/<source-id>` with
+  `/infra/segments/<target-id>`, in one pass, so a target ID that equals
+  another source ID isn't replaced twice. A Tier-1-scoped source path
+  (`/infra/tier-1s/<t1>/segments/<id>`) gets the same target path.
+- It never changes the input files. For each file with a change it
+  writes a copy with `_segments` in the name, and one list of every
+  change, `segment_path_changes.csv` (file, object, old path, new path,
+  note).
+- It warns about a path that goes on with `/ports/<id>` (a segment port,
+  whose ID is different on the target: check it by hand) and lists the
+  segment IDs the files refer to but the mapping doesn't cover.
+
+1. **Dry run.** Logs every path it would replace and writes only the list
+   of changes:
+
+   ```powershell
+   .\Update-NSXSegmentPaths.ps1 -MappingFile <working-folder>\dfw\segment_references.csv `
+     -InputFile <working-folder>\dfw\import\NSX_Groups_sanitized.csv, `
+                <working-folder>\dfw\import\NSX_Policies_sanitized.csv, `
+                <working-folder>\dfw\import\NSX_Rules_sanitized.csv `
+     -LogFile <working-folder>\dfw\segment-paths.log -DryRun
+   ```
+
+2. **Check `segment_path_changes.csv`**: every old path has the target
+   ID you expect, and every warning is explained.
+3. Run the same command **without** `-DryRun`.
+4. **Swap the files in the import folder.** For each file that got a
+   `_segments.csv` copy, move the original out of `dfw\import`, so one
+   file per type is left there and the import (4.5, 4.6) and the undo
+   (4.10) pick the same files.
+
+Without the script, the same correction is a search and replace of
+`/segments/<source-id>` in the `RawJson` column. The import only reads
+`RawJson`; the other columns are for you.
+
+#### Networks that are extended later
+
+1. **A network that can only be extended later:** keep its groups, and
    the rules that use them, out of the first import, in a second import
-   folder. Correct the path and import that folder after the extension. The undo (4.10) then also runs per
-   folder.
-7. Run the comparison (4.7) again. Expect these groups as MISMATCH,
+   folder. Correct the paths and import that folder after the extension.
+   The undo (4.10) then also runs per folder.
+2. Run the comparison (4.7) again. Expect these groups as MISMATCH,
    because the member path differs from the source on purpose; write
    that down with the sign-off.
 
@@ -1515,8 +1583,9 @@ Checked on 2026-11-13.
   handling and the seed script's notes re-read 2026-12-09)
 - Segment ID comparison in 4.8: NSX Policy API `GET
   /policy/api/v1/infra/segments` (paged with `cursor`), the endpoint
-  nsx-segment-migration uses; the snippets were written for a field
-  migration on 2026-12-09
+  nsx-segment-migration uses; the snippets and
+  [Update-NSXSegmentPaths.ps1](https://github.com/pauldiee/VCFUpgradeGuide/blob/main/tools/Update-NSXSegmentPaths.ps1)
+  1.0.0 were written for a field migration on 2026-12-09
 - Toolkit READMEs:
   [VDSPortGroupManager](https://github.com/pauldiee/VDSPortGroupManager) 1.4.0 (read 2026-11-16; the folder prompt in 2.4 from 1.6.0 and the VM vNIC pool fix and failure summary from 1.6.1, read 2026-11-18; private VLAN port groups from 1.7.2, read 2026-11-26),
   [nsx-segment-migration](https://github.com/pauldiee/nsx-segment-migration)
