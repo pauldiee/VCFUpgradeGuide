@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.4.4 – 2026-12-09
+- `docs/31` 4.7: what the comparison writes and how the HTML report
+  looks (file names, header and overall status, tiles, summary, review
+  list, findings with filters, the detail column), with an example
+  screenshot made from the script's own report code and fictitious data.
+  Results table with the report's badges and REVIEW; the review list
+  takes source group IDs; groups and rules corrected in 4.8 show as an
+  expected MISMATCH on their segment paths (#188).
+
 ## v3.4.3 – 2026-12-09
 - `docs/31` 4.5: a table of which import switch opens which file dialog
   and which file to pick. Rules have no switch of their own

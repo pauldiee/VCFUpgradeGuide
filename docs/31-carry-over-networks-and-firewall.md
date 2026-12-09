@@ -1062,26 +1062,71 @@ Distributed Firewall.
    (script help). A type you leave out isn't compared, so it can't fail
    either, and with none set the script only warns *"No comparisons
    selected"* and ends with exit code 0 (script code).
-2. Each object gets one of these results (script help):
+2. Each object gets one of these results (script help; the badge is how
+   the HTML report shows it, script code):
 
-   | Result | Meaning | What you do |
-   | --- | --- | --- |
-   | MATCH | On both sides, key fields agree | Nothing |
-   | MISMATCH | On both sides, key fields differ | Look at the difference; fix it, or explain it |
-   | MISSING_DST | On the source, not on the target | Expected only for rows you deleted in 4.4 |
-   | MISSING_SRC | On the target, not on the source | Expected only for things you created on purpose |
+   | Result | Badge in the report | Meaning | What you do |
+   | --- | --- | --- | --- |
+   | MATCH | ✔ MATCH (green) | On both sides, key fields agree | Nothing |
+   | MISMATCH | ⚠ MISMATCH (amber) | On both sides, key fields differ | Look at the difference; fix it, or explain it |
+   | MISSING_DST | ✗ MISSING ON DST (red) | On the source, not on the target | Expected only for rows you deleted in 4.4 |
+   | MISSING_SRC | ✗ EXTRA ON DST (blue) | On the target, not on the source | Expected only for things you created on purpose |
+   | REVIEW | ~ REVIEW (purple) | A group on your review list (step 3) that would otherwise be MISMATCH | Nothing more: you explained it when you listed it |
 
 3. Groups that are logically the same but built differently (*"same
    conditions split across different criteria blocks"*) can be listed in
    a text file passed as `-GroupReviewList`; they then show as REVIEW and
-   don't count as mismatches.
-4. The output folder gets an HTML report and a CSV. The HTML report is
-   meant to be shown to the customer (script help). The exit code is 0
-   for *"PASSED (or PASSED WITH REVIEWS)"* and 2 for *"ISSUES FOUND"*
-   (script notes).
+   don't count as mismatches. One group ID per line, lines starting with
+   `#` are skipped, and the ID is the one in the report's ID column: the
+   **source** ID, from before the sanitizer renamed it (script code).
+4. **Groups and rules you corrected in 4.8 show as MISMATCH, as
+   expected.** The comparison translates renamed group and service IDs,
+   not segment paths, so a group whose segment path now points at HCX's
+   network reports
+   `paths added on dst: /infra/segments/<target-id> | paths missing on dst: /infra/segments/<source-id>`, and a rule with
+   a segment in its source, destination or *applied to* reports the same
+   difference in that field (script code). Check each one against
+   `segment_path_changes.csv`; put the groups on the review list and
+   explain the rules in writing (the review list is for groups only).
+5. **The output: an HTML report and a CSV.** Both land in `-OutputFolder`
+   as `NSX_Migration_Validation_<yyyyMMdd_HHmmss>.html` and `.csv`, with
+   the same findings; the log names both
+   (*"HTML report written to: ..."*). The HTML report is a single file
+   with no external links, so it opens offline in any browser and can be
+   mailed or attached as it is. It is meant to be shown to the customer
+   (script help). What it holds, top to bottom (script code):
 
-**Check.** Overall status PASSED, or every finding explained in writing.
-Keep the HTML report with the exports: it's the sign-off for this step.
+   - **Header:** report date, source and destination NSX Manager, domain,
+     and the **overall status**: PASSED (green), PASSED WITH REVIEWS
+     (amber) or ISSUES FOUND (red). PASSED means no MISMATCH and no
+     MISSING ON DST; EXTRA ON DST doesn't change the status.
+   - **Tiles:** Matched, Mismatched, Missing on Dst, Extra on Dst and
+     Total Compared. REVIEW rows have no tile of their own; they count in
+     the total and in the status.
+   - **Summary by Object Type:** one row per type you compared, with a
+     ✔ or ⚠ in front.
+   - **Groups in Review List:** only when you passed `-GroupReviewList`,
+     with the IDs from the file.
+   - **Detailed Findings:** one row per object (type, ID, display name,
+     result, detail), with filter buttons per result. The detail column
+     says `(renamed to '<new-id>' on destination)` for an object the
+     sanitizer renamed, and per difference what differs, such as
+     `action: 'ALLOW' → 'DROP'`, *"members missing on dst"* or *"paths
+     added on dst"*.
+   - **Footer:** the script version and the date.
+
+   ![Example of the Compare-NSX-Migration HTML report, made with the script's own report code (1.7.0) and fictitious data: header with source and destination NSX Manager and overall status ISSUES FOUND; tiles 9 matched, 1 mismatched, 2 missing on destination, 1 extra on destination, 14 compared; summary by object type; one group on the review list; detailed findings with filter buttons, including a group whose segment path points at the HCX network (REVIEW), a service and a group missing on the destination, a rule whose action differs (MISMATCH) and a test rule that only exists on the destination (EXTRA ON DST).](images/networks-firewall/compare-report.png)
+
+   *Example with fictitious data, made with the report code of
+   `Compare-NSX-Migration.ps1` 1.7.0. Click to enlarge.*
+
+6. The exit code is 0 for *"PASSED (or PASSED WITH REVIEWS)"* and 2 for
+   *"ISSUES FOUND"* (script notes).
+
+**Check.** Overall status PASSED or PASSED WITH REVIEWS, or every
+remaining finding explained in writing (the CSV is handy for that: add a
+column with your explanation). Keep the HTML report with the exports:
+it's the sign-off for this step.
 
 ### 4.8 Groups that refer to HCX-extended networks
 
