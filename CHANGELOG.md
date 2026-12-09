@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.4.3 – 2026-12-09
+- `docs/31` 4.5: a table of which import switch opens which file dialog
+  and which file to pick. Rules have no switch of their own
+  (`-ImportPolicies` asks for the policies and the rules file); leave
+  `-ImportProfiles` out when the export wrote no `NSX_Profiles.csv`,
+  because cancelling a dialog stops the run. 4.3: leave out
+  `-ProfilesFile` in that case too (#187).
+
 ## v3.4.2 – 2026-12-09
 - Site: the *On this page* list now behaves like the one on the
   Deployment Planning site: no visible scrollbar, a fade at the bottom

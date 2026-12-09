@@ -892,6 +892,10 @@ Sanitizing renames the IDs to the names and fixes every reference.
      -LogTarget Both -LogFile <working-folder>\dfw\sanitize.log
    ```
 
+   Leave out the line of any file the export didn't write, usually
+   `-ProfilesFile` when the source has no custom context profiles: a
+   missing file stops the run (*"Input file not found"*, script code).
+
    `-NSXManager` is optional and only reads: with it, the tag check below
    also looks at the system-owned groups on the **source** NSX Manager,
    which aren't in the export; without it, only the exported groups are
@@ -970,11 +974,31 @@ holds one file per type and nothing else.
 
 2. It checks the credentials and the connection first, then opens a file
    dialog for each object type, all at the start, in the import folder
-   (script help and changelog 1.9.0). Pick the file of that type there;
-   they are your reviewed, sanitized files. Without a desktop, or to
-   skip the dialogs, name each file instead: `-IPSetsCsv`,
-   `-ServicesCsv`, `-ServiceGroupsCsv`, `-GroupsCsv`, `-ProfilesCsv`,
-   `-PoliciesCsv` and `-RulesCsv` (`-TagsCsv` in 4.9).
+   (script help and changelog 1.9.0). The dialog's title names the type
+   (`[DFW Rules] Select the CSV file`). Which switch opens which dialog
+   (script code):
+
+   | Switch | Dialog(s) | Pick | Or name it with |
+   | --- | --- | --- | --- |
+   | `-ImportIPSets` | IP Sets | `NSX_IPSets.csv` (not sanitized) | `-IPSetsCsv` |
+   | `-ImportServices` | Services | `NSX_Services_sanitized.csv` | `-ServicesCsv` |
+   | `-ImportServiceGroups` | Service Groups | `NSX_ServiceGroups_sanitized.csv` | `-ServiceGroupsCsv` |
+   | `-ImportGroups` | Security Groups | `NSX_Groups_sanitized.csv` | `-GroupsCsv` |
+   | `-ImportProfiles` | Context Profiles | `NSX_Profiles_sanitized.csv` | `-ProfilesCsv` |
+   | `-ImportPolicies` | **two:** DFW Policies, then DFW Rules | `NSX_Policies_sanitized.csv`, then `NSX_Rules_sanitized.csv` | `-PoliciesCsv`, `-RulesCsv` |
+   | `-ImportTags` (4.9 only) | VM Tags | `NSX_VMTags.csv` | `-TagsCsv` |
+
+   - **Rules have no switch of their own.** `-ImportPolicies` imports
+     the policies and their rules, and asks for both files.
+   - **Context profiles only when there is a file.** The export writes
+     `NSX_Profiles.csv` only when the source has custom context profiles
+     (otherwise it logs *"No custom Context Profiles found."*, script
+     code). Without that file, leave `-ImportProfiles $true` out of the
+     command: cancelling a dialog stops the whole run (*"File selection
+     cancelled."*, `Resolve-CsvFile` in `NSX-Common.ps1`). The same goes
+     for any other type you have no file for.
+   - Without a desktop, or to skip the dialogs, name each file with the
+     parameter in the last column.
 3. Read what it would do. The import runs in dependency order: IP sets,
    services and service groups, security groups, context profiles, then
    policies and rules (script help). Objects that already exist on the
