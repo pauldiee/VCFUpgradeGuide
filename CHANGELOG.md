@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.4.2 – 2026-12-09
+- Site: the *On this page* list now behaves like the one on the
+  Deployment Planning site: no visible scrollbar, a fade at the bottom
+  while there is more below, and the active entry scrolls smoothly into
+  view (#186).
+
 ## v3.4.1 – 2026-12-09
 - Site: the *On this page* list scrolls on its own when it is taller than
   the screen (it was cut off on long pages such as docs/31), and keeps the
