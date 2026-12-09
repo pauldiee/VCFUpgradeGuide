@@ -105,6 +105,13 @@ const title = meta ? `${meta.label} – VMware Docs` : 'VMware Docs';
     position: sticky;
     top: calc(var(--header-h) + var(--space-5));
     font-size: var(--fs-small);
+    /* A long TOC (docs/31 with its H4s) is taller than the screen: give it
+       its own scrollbar instead of cutting it off below the fold. */
+    max-height: calc(100vh - var(--header-h) - 2 * var(--space-5));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding-right: var(--space-2);
   }
   .doc-toc__label {
     display: block;
@@ -171,8 +178,21 @@ const title = meta ? `${meta.label} – VMware Docs` : 'VMware Docs';
       .map((link) => document.getElementById(link.dataset.tocTarget ?? ''))
       .filter((el): el is HTMLElement => !!el);
 
+    const toc = document.querySelector<HTMLElement>('.doc-toc');
     const setActive = (slug: string) => {
-      tocLinks.forEach((link) => link.classList.toggle('is-active', link.dataset.tocTarget === slug));
+      tocLinks.forEach((link) => {
+        const active = link.dataset.tocTarget === slug;
+        link.classList.toggle('is-active', active);
+        // Keep the active entry visible inside a scrolling TOC, without
+        // moving the page itself (scrollIntoView would scroll the window too).
+        if (active && toc && toc.scrollHeight > toc.clientHeight) {
+          const box = toc.getBoundingClientRect();
+          const r = link.getBoundingClientRect();
+          if (r.top < box.top || r.bottom > box.bottom) {
+            toc.scrollTop += r.top - box.top - toc.clientHeight / 3;
+          }
+        }
+      });
     };
 
     const observer = new IntersectionObserver(

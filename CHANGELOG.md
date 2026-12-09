@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.4.1 – 2026-12-09
+- Site: the *On this page* list scrolls on its own when it is taller than
+  the screen (it was cut off on long pages such as docs/31), and keeps the
+  active entry in view while you read (#186).
+
 ## v3.4.0 – 2026-12-09
 - `docs/31` dummy VMs (*Optional: groups with members before the first
   wave*): when to skip them and when to use them. They are a check; with
