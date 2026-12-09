@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.3.6 – 2026-12-09
+- `docs/31` 4.8: the snippets also work as separate `.ps1` files. The
+  reference snippet writes `segment_refs.csv` and the matching snippet
+  reads it, instead of passing `$refs` in memory (lost between script
+  files). Run the reference snippet before the script (its copies would
+  be counted twice); the script example keeps the list of changes out of
+  the import folder with `-ChangesFile`.
+
 ## v3.3.5 – 2026-12-09
 - New script `tools/Update-NSXSegmentPaths.ps1` 1.0.0, served at
   `/scripts/Update-NSXSegmentPaths.ps1`: replaces `/segments/<source-id>`

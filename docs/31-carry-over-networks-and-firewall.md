@@ -1141,14 +1141,21 @@ Managers through the Policy API; the other two only work on files.
        }
      }
    }
+   $refs | Export-Csv '<working-folder>\dfw\segment_refs.csv' -NoTypeInformation -Encoding utf8
    $refs | Group-Object SegmentId | Select-Object Count, Name
    ```
+
+   It writes the list to `segment_refs.csv`, so the next snippet also
+   works as a separate `.ps1` file or in another window. Run it before
+   `Update-NSXSegmentPaths.ps1`: afterwards the `_segments.csv` copies in
+   the folder would be counted twice.
 
 3. **Match each source segment to the network HCX created.** For every
    reference, this looks up the source segment's name and the target
    segments whose name contains it:
 
    ```powershell
+   $refs   = Import-Csv '<working-folder>\dfw\segment_refs.csv'
    $source = Import-Csv '<working-folder>\dfw\segments_<source-nsx>.csv'
    $target = Import-Csv '<working-folder>\dfw\segments_<target-nsx>.csv'
    $sourceById = @{}; $source | ForEach-Object { $sourceById[$_.id] = $_ }
@@ -1218,8 +1225,12 @@ What it does (script help):
      -InputFile <working-folder>\dfw\import\NSX_Groups_sanitized.csv, `
                 <working-folder>\dfw\import\NSX_Policies_sanitized.csv, `
                 <working-folder>\dfw\import\NSX_Rules_sanitized.csv `
+     -ChangesFile <working-folder>\dfw\segment_path_changes.csv `
      -LogFile <working-folder>\dfw\segment-paths.log -DryRun
    ```
+
+   `-ChangesFile` keeps the list of changes out of the import folder
+   (by default it lands next to the first input file).
 
 2. **Check `segment_path_changes.csv`**: every old path has the target
    ID you expect, and every warning is explained.
