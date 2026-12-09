@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.3.4 – 2026-12-09
+- `docs/31` 4.8: read-only PowerShell 7 snippets to list the segments on
+  source and target, collect every segment reference in the import set,
+  and match each source segment to the network HCX created
+  (`segment_references.csv`, how to read it); segment port paths need a
+  hand check; the corrected paths last past the cutover, because the
+  unextend keeps the target segment and an NSX ID can't be changed.
+- `docs/31` 4.9: the tag import matches on the vCenter instance UUID
+  (`ExternalId`), not the VM name; skipped VMs don't change the exit
+  code. Seed script: a group that needs two tags on one VM only resolves
+  when both land on the same dummy VM (#183).
+
 ## v3.3.3 – 2026-12-08
 - `CLAUDE.md` *Git remotes*: GitLab URL updated to the moved project
   (`sddc/vcf/vcfupgradeguide`) (#182).

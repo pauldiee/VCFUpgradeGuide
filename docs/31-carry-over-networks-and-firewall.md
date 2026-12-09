@@ -751,7 +751,7 @@ The walkthrough below goes through it in nine steps:
 | [4.5](#45-dry-run-the-import) | Dry run the import | `Import-NSX-DFW.ps1 -WhatIf` | No |
 | [4.6](#46-import) | Import | `Import-NSX-DFW.ps1` | **Yes** |
 | [4.7](#47-compare-source-and-target) | Compare source and target | `Compare-NSX-Migration.ps1` | No |
-| [4.8](#48-groups-that-refer-to-hcx-extended-networks) | Groups that refer to HCX-extended networks | – | By hand |
+| [4.8](#48-groups-that-refer-to-hcx-extended-networks) | Groups that refer to HCX-extended networks | Read-only snippets, then by hand | Only through the import |
 | [4.9](#49-vm-tags-per-wave-phase-5) | VM tags, per wave (phase 5) | `Import-NSX-DFW.ps1 -ImportTags` | **Yes** |
 
 Undo is at the end, in [4.10](#410-undo). With HCX network extension,
@@ -1074,7 +1074,18 @@ code), so the rest of the import is not held up. A rule's *applied to* can't poi
 a segment directly: NSX 9.1.1 answers *"Valid values are groups or
 labels pointing to groups"* (same test), so groups are the only place to
 correct. This page doesn't yet confirm what HCX names the network on
-the target.
+the target; step 4 below assumes the target name contains the source
+network's name, and you check every match by hand.
+
+**The corrected paths last past the cutover.** Unextending removes the L2
+path, not the target segment
+([docs/35, Unextend](35-cutover-and-clean-up.md#unextend)), and an NSX
+object's ID is part of its path and can't be changed afterwards (only
+its display name can), so the segment keeps the ID you point the groups
+at. By default it stays
+disconnected from its gateway after the unextend, unless you tick
+**Connect cloud network**; that is a routing question for docs/35, not
+for the DFW.
 
 So, for the groups you noted in 4.4:
 
@@ -1082,22 +1093,92 @@ So, for the groups you noted in 4.4:
    networks marked "HCX extend" can be extended in phase 3, before the
    DFW import (4.5). The target network then exists when the groups
    arrive.
-2. **Look up the network HCX created** in the target NSX Manager, and its
-   path.
-3. **Correct the path before the import.** In `NSX_Groups.csv` in the
-   import folder, replace the source segment's ID with the new one in the
-   `RawJson` column. Check first that the old ID occurs nowhere else.
-4. **A network that can only be extended later:** keep its groups, and
+2. **List the segments on both sides.** This read-only snippet
+   (PowerShell 7, NSX Policy API) writes one CSV per NSX Manager with
+   every segment's ID, name and path. Run it once with the source and
+   once with the target NSX Manager:
+
+   ```powershell
+   $nsx  = '<source-nsx>'      # then '<target-nsx>'
+   $cred = Get-Credential
+   $all = @(); $cursor = $null
+   do {
+     $uri = "https://$nsx/policy/api/v1/infra/segments" + $(if ($cursor) { "?cursor=$([uri]::EscapeDataString($cursor))" })
+     $r = Invoke-RestMethod -Uri $uri -Credential $cred -Authentication Basic -SkipCertificateCheck
+     $all += $r.results; $cursor = $r.cursor
+   } while ($cursor)
+   $all | Select-Object id, display_name, path,
+       @{n='Vlan';e={$_.vlan_ids -join ','}},
+       @{n='TZ';e={($_.transport_zone_path -split '/')[-1]}}, connectivity_path |
+     Export-Csv "<working-folder>\dfw\segments_$nsx.csv" -NoTypeInformation -Encoding utf8
+   ```
+
+   Compare the row count with the segments in the NSX Manager UI.
+3. **Find every segment reference in the import set.** Offline, from the
+   groups, policies and rules files in the import folder (the `RawJson`
+   column):
+
+   ```powershell
+   $imp  = '<working-folder>\dfw\import'
+   $refs = foreach ($p in Get-ChildItem $imp -Filter 'NSX_*.csv' | Where-Object Name -match '^NSX_(Groups|Policies|Rules)') {
+     foreach ($row in Import-Csv $p.FullName) {
+       foreach ($m in [regex]::Matches($row.RawJson, '/segments/([^/"]+)')) {
+         [pscustomobject]@{ File = $p.Name; Object = $row.DisplayName; ObjectId = $row.Id; SegmentId = $m.Groups[1].Value }
+       }
+     }
+   }
+   $refs | Group-Object SegmentId | Select-Object Count, Name
+   ```
+
+4. **Match each source segment to the network HCX created.** For every
+   reference, this looks up the source segment's name and the target
+   segments whose name contains it:
+
+   ```powershell
+   $source = Import-Csv '<working-folder>\dfw\segments_<source-nsx>.csv'
+   $target = Import-Csv '<working-folder>\dfw\segments_<target-nsx>.csv'
+   $sourceById = @{}; $source | ForEach-Object { $sourceById[$_.id] = $_ }
+   $targetById = @{}; $target | ForEach-Object { $targetById[$_.id] = $_ }
+   $refs | ForEach-Object {
+     $name  = $sourceById[$_.SegmentId].display_name
+     $cands = if ($name) { @($target | Where-Object { $_.display_name -like "*$([WildcardPattern]::Escape($name))*" }) } else { @() }
+     $_ | Add-Member -PassThru -NotePropertyMembers ([ordered]@{
+       SourceName      = $name
+       OnTarget        = $targetById.ContainsKey($_.SegmentId)
+       CandidateCount  = $cands.Count
+       TargetCandidate = ($cands.id -join '; ')
+       TargetName      = ($cands.display_name -join '; ')
+     })
+   } | Export-Csv '<working-folder>\dfw\segment_references.csv' -NoTypeInformation -Encoding utf8
+   ```
+
+   Read `segment_references.csv` per row:
+
+   | Result | Meaning | What you do |
+   | --- | --- | --- |
+   | `OnTarget` True | The target has a segment with the same ID | Nothing |
+   | `CandidateCount` 1 | Most likely the network HCX created | Check it, for example against the VLAN in the source list |
+   | `CandidateCount` more than 1 | The source name also occurs in other names (`web` in `web-prod`) | Pick the right one by hand |
+   | `CandidateCount` 0 | Not extended yet, or HCX used another name | Look it up by hand, or see point 6 |
+
+5. **Correct the paths before the import.** In the files in the import
+   folder, replace `/segments/<source-id>` with `/segments/<target-id>`
+   in the `RawJson` column, for every confirmed match. The import only
+   reads `RawJson`; the other columns are for you. A path that goes on
+   with `/ports/<id>` points at a segment port, whose ID is different on
+   the target: check that one by hand.
+6. **A network that can only be extended later:** keep its groups, and
    the rules that use them, out of the first import, in a second import
    folder. Correct the path and import that folder after the extension. The undo (4.10) then also runs per
    folder.
-5. Run the comparison (4.7) again. Expect these groups as MISMATCH,
+7. Run the comparison (4.7) again. Expect these groups as MISMATCH,
    because the member path differs from the source on purpose; write
    that down with the sign-off.
 
-**Check.** The import log shows no failed groups or rules, and every
-group with an extended segment as member points at the network HCX
-created.
+**Check.** Every row of `segment_references.csv` is either on the target
+or has a confirmed target ID, the import log shows no failed groups or
+rules, and every group with an extended segment as member points at the
+network HCX created.
 
 ### 4.9 VM tags, per wave (phase 5)
 
@@ -1106,6 +1187,19 @@ only be set on VMs that are on the target already: the import
 *"verifies that the VM's external ID (the vCenter UUID) exists in the
 destination NSX fabric inventory. If it doesn't, the VM is skipped with a
 warning."* (part 1).
+
+How the toolkit carries them (script code):
+
+- `NSX_VMTags.csv` has one row per tag: `VMDisplayName`, `ExternalId`,
+  `TagScope`, `TagValue`. `ExternalId` is the vCenter instance UUID,
+  and the import matches on it, **not on the VM name**. A VM whose
+  instance UUID changes on the way to the target is skipped like a VM
+  that hasn't arrived.
+- Skipped VMs count under *Skipped* in the summary, not as errors, so
+  the exit code stays 0. Read the skip lines, not only the exit code.
+- With HCX, check in phase 4 that the test VM still has the same
+  instance UUID on the target, so the fallback below works for the
+  waves.
 
 So this is not phase 3 work. Per wave in phase 5:
 
@@ -1187,7 +1281,10 @@ group picks up members, before a real VM depends on it.
 
 - One dummy VM per 30 tags: *"NSX enforces a hard limit of 30 tags per
   VM"*, and a tag used by many VMs still needs only one dummy VM (script
-  help).
+  help). The flip side: *"a group that requires two tags on the SAME VM
+  (tag A AND tag B) only resolves if both tags end up on the same dummy
+  VM"* (script notes). Such a group can stay empty until the first real
+  VM arrives.
 - It needs the target vCenter as well as the target NSX Manager, and
   PowerCLI (the script loads `VMware.VimAutomation.Core`). Without a
   template (`-TemplateVM`) it builds a VM with no disks, 1 vCPU and 4 MB
@@ -1414,7 +1511,12 @@ Checked on 2026-11-13.
   [NSXMigrationToolkit](https://github.com/jeroenburen/NSXMigrationToolkit)
   (read 2026-11-26, repository version of 2026-11-19 with
   `NSX-Common.ps1` 1.0.0; until then this page followed the earlier copy
-  in his `Repository` repo, read 2026-11-13 and 2026-11-18)
+  in his `Repository` repo, read 2026-11-13 and 2026-11-18; the VM tag
+  handling and the seed script's notes re-read 2026-12-09)
+- Segment ID comparison in 4.8: NSX Policy API `GET
+  /policy/api/v1/infra/segments` (paged with `cursor`), the endpoint
+  nsx-segment-migration uses; the snippets were written for a field
+  migration on 2026-12-09
 - Toolkit READMEs:
   [VDSPortGroupManager](https://github.com/pauldiee/VDSPortGroupManager) 1.4.0 (read 2026-11-16; the folder prompt in 2.4 from 1.6.0 and the VM vNIC pool fix and failure summary from 1.6.1, read 2026-11-18; private VLAN port groups from 1.7.2, read 2026-11-26),
   [nsx-segment-migration](https://github.com/pauldiee/nsx-segment-migration)
