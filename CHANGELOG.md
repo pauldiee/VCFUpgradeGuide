@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.4.0 – 2026-12-09
+- `docs/31` dummy VMs (*Optional: groups with members before the first
+  wave*): when to skip them and when to use them. They are a check; with
+  HCX the real VMs bring their own tags (#185).
+
 ## v3.3.9 – 2026-12-09
 - `docs/31` 4.9 now leads with HCX: with HCX, *Replicate Security Tags*
   in the Mobility Group carries the NSX tags with the VM, and the

@@ -1400,6 +1400,13 @@ DFW tag-based groups are populated before real VMs are migrated"*
 (script help). That lets you see in phase 3 or 4 that every tag-based
 group picks up members, before a real VM depends on it.
 
+They are a check, not a step the tags depend on: with HCX the real VMs
+bring their tags themselves (4.9). **Our advice: skip them** when the
+test VM of phase 4 arrives with its tags and lands in the right groups,
+and the check per wave in 4.9 is enough for you. **Use them** when there
+are many tag-based groups and you want them all proven before wave 1,
+for example because the first waves run in short maintenance windows.
+
 - One dummy VM per 30 tags: *"NSX enforces a hard limit of 30 tags per
   VM"*, and a tag used by many VMs still needs only one dummy VM (script
   help). The flip side: *"a group that requires two tags on the SAME VM
