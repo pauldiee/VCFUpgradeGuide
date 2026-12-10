@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.4.7 – 2026-12-10
+- `docs/35`: extra checks for an HCX unextend onto an NSX segment. A
+  baseline from a test VM before the window (ping, traceroute, the
+  gateway's ARP entry); in the unextend sequence a check of the segment in
+  the target NSX and `get route` / `advertised-routes` on the target
+  Tier-0 Edges; with MON, the per-VM static routes on the Tier-1 before
+  and after, with a link to VCF9-DeploymentPlanning `docs/38` §8.6; the
+  overlay cutover's step 4 also names `get route`; *After each network*
+  gets a row for the gateway's ARP entry and MAC address (#191).
+
 ## v3.4.6 – 2026-12-09
 - New `docs/36` *VCF Recovery Coordinator*: the PowerShell UI for VCF 9.1
   Instance Backup & Restore and Fleet Disaster Recovery. Which module per

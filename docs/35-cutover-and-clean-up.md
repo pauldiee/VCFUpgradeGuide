@@ -90,6 +90,11 @@ Per network:
 - [ ] **Firewall groups.** Groups that refer to the extended network or
       its segment are reviewed
       ([docs/31, 4.8](31-carry-over-networks-and-firewall.md#48-groups-that-refer-to-hcx-extended-networks)).
+- [ ] **A baseline from a test VM** on the network, taken shortly before
+      the window, to compare with [the checks](#after-each-network)
+      afterwards: ping the gateway, a traceroute out of the subnet, and the
+      gateway's entry in the VM's ARP table (`arp -a` on Windows, `ip
+      neigh` on Linux) with its MAC address.
 - [ ] **A window with the network team**, because this is the moment the
       routing changes, and a way back agreed for that window.
 
@@ -173,9 +178,25 @@ sides at once:
    when *"the VCF Operations HCX and NSX versions [are] at least 9.1 on both
    sites"*), there is no Tier-1 to connect: the network team brings up the
    gateway at the target instead ([case B](#networks-on-physical-vlans)).
-3. Check the route: the subnet is now advertised from the target (dynamic
-   routing) or routed statically to it, and nowhere else.
-4. Run [the checks](#after-each-network).
+3. **Check the segment in the target NSX:** **Networking**, **Segments**:
+   the segment is connected to its Tier-1, and its subnet shows the
+   gateway IP with the network's full prefix.
+4. Check the route: the subnet is now advertised from the target (dynamic
+   routing) or routed statically to it, and nowhere else. On the Edges of
+   the target Tier-0, `get route <subnet>` and `get bgp neighbor <peer-ip>
+   advertised-routes` list it (the commands are in
+   [the overlay cutover](#the-cutover), steps 2 and 4).
+5. Run [the checks](#after-each-network).
+
+**With MON**, check one thing more on each side of the unextend. Before:
+the per-VM static routes HCX added on the target Tier-1 (**Networking**,
+**Tier-1 Gateways**, the gateway, **Static Routes**) show which migrated
+VMs already use the cloud gateway. After: those routes are gone, and the
+segment carries the full prefix instead of the gateway as a /32. The 9.1
+TechDocs don't describe this; the expected behaviour comes from a 2021
+HCX paper written for VMware Cloud on AWS, quoted in
+[HCX migration to VCF 9.1, §8.6](https://vcf-planning.hollebollevsan.nl/docs/38-hcx-migration/#86-unextend-at-the-cutover).
+Write down what you see, so the next cutover doesn't depend on that paper.
 
 Step 1 before step 2 means a short outage for the network's routed
 traffic: agree it as part of the window. HCX doesn't protect you here:
@@ -393,7 +414,9 @@ network team:
 4. **New NSX, check it's there:** the new Tier-1 advertises connected
    segments (or has a rule that covers this subnet), the new Tier-0
    redistributes advertised Tier-1 connected segments, and on its Edges
-   `get bgp neighbor <peer-ip> advertised-routes` now lists the subnet.
+   (`get logical-router`, `vrf <id>` of the Tier-0 SR) `get route
+   <subnet>` shows it and `get bgp neighbor <peer-ip> advertised-routes`
+   now lists it.
 5. **The gateway services of this subnet**, from the cutover plan
    ([docs/31, step 5](31-carry-over-networks-and-firewall.md#step-5-services-on-the-nsx-gateways)):
    on the old gateway, disable the NAT rules and the DNS service (or
@@ -428,6 +451,7 @@ From a migrated VM on the network, and from outside:
 | Check | Expected |
 | --- | --- |
 | Ping the gateway | Answers, from the target |
+| The gateway's entry in the VM's ARP table (`arp -a`, `ip neigh`), against the baseline | Same IP, now with the new gateway's MAC address. A VM that still holds the old MAC reaches the gateway only once that entry is refreshed; clear it (`arp -d`, `ip neigh flush`) and test again before you call it a failure |
 | Reach a VM on another network on the target, and one still on the source | Both work |
 | Reach the VM from a client network (users, management) | Works |
 | DHCP lease renewal, DNS resolution, NTP | Work, from servers the VM can still reach |
