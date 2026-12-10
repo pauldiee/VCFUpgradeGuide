@@ -27,6 +27,7 @@ to configure their routers.
 - [Cutting over a network with HCX](#cutting-over-a-network-with-hcx)
 - [Networks on physical VLANs](#networks-on-physical-vlans)
 - [Networks on NSX overlay](#networks-on-nsx-overlay)
+- [Watching the cutover](#watching-the-cutover)
 - [After each network](#after-each-network)
 - [Repointing what still points at the source](#repointing-what-still-points-at-the-source)
 - [Removing HCX](#removing-hcx)
@@ -441,6 +442,46 @@ the gap short either way.
 **When the old Tier-1 is empty** after its last segment is cut over,
 remove it and its Tier-0 redistribution entries when the source is
 retired, not before: until then it's the way back.
+
+---
+
+## Watching the cutover
+
+Start a continuous ping on every path before step 1 and keep it running
+until the checks are done. With a timestamp on every line, the logs show
+how long each path was down and which step broke or restored it; write
+down the time of each step (old gateway off, unextend done, routing
+change) to lay next to them. `ping -t` on Windows has no timestamps.
+
+**Windows, PowerShell 7** (one window per target; a line every 200 ms,
+also written to `ping-<ip>.log`):
+
+```powershell
+$t='<ip>'; while($true){ $r=Test-Connection $t -Count 1 -TimeoutSeconds 1 -ErrorAction SilentlyContinue; '{0:HH:mm:ss.fff} {1} {2}' -f (Get-Date),$t,($r.Status -eq 'Success' ? "$($r.Latency) ms" : 'TIMEOUT') | Tee-Object -FilePath "ping-$t.log" -Append; Start-Sleep -Milliseconds 200 }
+```
+
+Output:
+
+```text
+10:57:06.768 192.0.2.10 1 ms
+10:57:07.701 192.0.2.10 TIMEOUT
+```
+
+**Linux:**
+
+```bash
+ping -D -O -i 0.2 <ip>                      # timestamp per line, reports each unanswered ping
+fping -l -D -e -p 200 <ip1> <ip2> <ip3>     # several targets in one run
+```
+
+The paths to watch:
+
+| From | To | Shows |
+| --- | --- | --- |
+| A test VM on the network | Its gateway IP | The gap between the old gateway going down and the new one coming up |
+| A test VM on the network | A VM on a segment behind **another** Tier-1 on the target | Traffic through the target Tier-0; on the same Tier-1 it never reaches the Tier-0, so a ping there can look fine while routing through the Tier-0 is broken |
+| A VM behind another Tier-1 | The test VM | The same path, the other direction |
+| A client outside NSX | The test VM | The return path through the physical network |
 
 ---
 

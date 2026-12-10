@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.4.8 – 2026-12-10
+- `docs/35`: new section *Watching the cutover*: a continuous ping with
+  a timestamp per line (PowerShell 7 one-liner that also logs to a file,
+  `ping -D -O` and `fping` on Linux) and the four paths to watch,
+  including one through the target Tier-0 from a segment behind another
+  Tier-1 (#191).
+
 ## v3.4.7 – 2026-12-10
 - `docs/35`: extra checks for an HCX unextend onto an NSX segment. A
   baseline from a test VM before the window (ping, traceroute, the
