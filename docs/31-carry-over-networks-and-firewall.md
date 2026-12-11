@@ -712,8 +712,12 @@ by Jeroen Buren, described in his posts
 It was written for an NSX 4 source and an NSX 9 target. The scripts are
 newer than the posts: where they differ, this page follows the script
 help (`Get-Help .\<script>.ps1 -Full`) and code, read on 2026-11-26 in the
-repository's first version (19 Nov 2026; for example `Import-NSX-DFW.ps1`
-1.9.0, `Sanitize-NSX.ps1` 1.5.0, `Compare-NSX-Migration.ps1` 1.7.0). Every
+repository's first version (19 Nov 2026; for example `Sanitize-NSX.ps1`
+1.5.0) and again on 2026-12-11 after the merges of 9 and 10 December
+(`Import-NSX-DFW.ps1` 1.10.0, `Compare-NSX-Migration.ps1` 1.9.0,
+`Sanitize-NSXSegmentPaths.ps1` 1.0.0, `NSX-Common.ps1` 1.0.2). Use at
+least those versions: the sequence number check in 4.5, the policy
+order in 4.7 and the segment mapping in 4.7 and 4.8 need them. Every
 script loads the shared `NSX-Common.ps1`, so keep all files of the
 repository together in one folder.
 
@@ -1003,9 +1007,29 @@ holds one file per type and nothing else.
    services and service groups, security groups, context profiles, then
    policies and rules (script help). Objects that already exist on the
    target show up as conflicts.
+4. **Sequence number warnings.** Before it imports policies, the script
+   checks their sequence numbers, read-only and also under `-WhatIf`
+   (`Import-NSX-DFW.ps1` 1.10.0, script help and code). It warns about
+   two policies with the same `SequenceNumber` in the same category in
+   the CSV, and about a policy that keeps a number which a *different*
+   policy on the target already uses in that category (a policy with the
+   same ID is not a clash: it is skipped or overwritten). For example:
 
-**Check.** No errors, and the number of objects it would create matches
-what you kept in 4.4.
+   ```text
+   ⚠ Sequence number 10 is used by 2 policies in category 'Application' in the CSV: pol-a, pol-b
+   ⚠ Policy 'pol-c' keeps sequence number 999 in category 'Application', which the destination already uses for: default-layer3-section
+   ```
+
+   The count is in the summary as `Sequence warnings`. The warning
+   changes nothing: the import still uses the source numbers, and the
+   target then shows the banner described in [4.6](#46-import). Either
+   accept that and fix it afterwards there, or change `SequenceNumber`
+   and `sequence_number` in `RawJson` of the policies CSV first (script
+   log).
+
+**Check.** No errors, the number of objects it would create matches
+what you kept in 4.4, and every sequence number warning is either fixed
+in the CSV or noted for 4.6.
 
 ### 4.6 Import
 
@@ -1043,8 +1067,10 @@ customer, 2026-12-09), with a *Revise Sequence Numbers* link. The import
 writes each policy with the `sequence_number` from the export, as it was
 on the source (script code). Two policies end up with the same number
 when the source already had duplicates, or when an imported policy gets
-the number of a policy that was already on the target. Find out which,
-before you change anything:
+the number of a policy that was already on the target. From
+`Import-NSX-DFW.ps1` 1.10.0 the dry run (4.5) warns about both cases
+beforehand, with the policy IDs. With an older version, or to check the
+target afterwards, find out which:
 
 ```powershell
 # On the source, from the export (offline)
@@ -1061,9 +1087,14 @@ $r.results | Group-Object sequence_number | Where-Object Count -gt 1 |
 
 Then check the order per category against the source, especially where
 a deny or drop rule is involved, and use *Revise Sequence Numbers* when
-the order is right; check the order once more afterwards. The policies
-that get a new number show as a MISMATCH on `sequence_number` in 4.7:
-explain those in writing. We haven't read Broadcom's KB articles on
+the order is right; check the order once more afterwards. The
+comparison in 4.7 checks the order, not the numbers
+(`Compare-NSX-Migration.ps1` 1.9.0), so policies that only got a new
+number are a MATCH. With version 1.8.0 or older they show as a MISMATCH
+on `sequence_number`; explain those in writing. The toolkit counts
+duplicates per category; whether the banner also counts them across
+categories has not been checked on a real NSX Manager yet (the
+author's note on the change). We haven't read Broadcom's KB articles on
 this banner verbatim yet.
 
 **Check.** The log shows no failures, and in the NSX Manager UI of the
@@ -1083,6 +1114,7 @@ Distributed Firewall, without the duplicate sequence numbers banner.
      -ServiceMappingFile <working-folder>\dfw\NSX_Services_id_mapping.csv `
      -PolicyMappingFile <working-folder>\dfw\NSX_Policies_id_mapping.csv `
      -RuleMappingFile <working-folder>\dfw\NSX_Rules_id_mapping.csv `
+     -SegmentMappingFile <working-folder>\dfw\segment_map.csv `
      -OutputFolder <working-folder>\dfw\compare `
      -LogTarget Both -LogFile <working-folder>\dfw\compare.log
    ```
@@ -1091,6 +1123,9 @@ Distributed Firewall, without the duplicate sequence numbers banner.
    (script help). A type you leave out isn't compared, so it can't fail
    either, and with none set the script only warns *"No comparisons
    selected"* and ends with exit code 0 (script code).
+
+   `-SegmentMappingFile` only applies when you corrected segment paths
+   in 4.8; leave it out otherwise (see item 4).
 2. Each object gets one of these results (script help; the badge is how
    the HTML report shows it, script code):
 
@@ -1108,16 +1143,38 @@ Distributed Firewall, without the duplicate sequence numbers banner.
    don't count as mismatches. One group ID per line, lines starting with
    `#` are skipped, and the ID is the one in the report's ID column: the
    **source** ID, from before the sanitizer renamed it (script code).
-4. **Groups and rules you corrected in 4.8 show as MISMATCH, as
-   expected.** The comparison translates renamed group and service IDs,
-   not segment paths, so a group whose segment path now points at HCX's
-   network reports
+4. **Groups and rules you corrected in 4.8: pass the same
+   `segment_map.csv`.** With `-SegmentMappingFile` (1.8.0) the
+   comparison translates source segment paths to
+   `/infra/segments/<TargetId>` before it compares group path
+   expressions, the source, destination and *applied to* of rules, and
+   the *applied to* of policies; paths below a segment, such as
+   `/ports/<port>`, are translated as well (script help). The corrected
+   objects are then a MATCH. It reads only the columns `SourceId` and
+   `TargetId` (`,` or `;`), skips rows with an empty `TargetId`, and
+   stops when a source ID is mapped to two target IDs (script code), the
+   same rules as the scripts in 4.8.
+
+   **Without the mapping file** (or with 1.7.x) they show as MISMATCH: a
+   group reports
    `paths added on dst: /infra/segments/<target-id> | paths missing on dst: /infra/segments/<source-id>`, and a rule with
    a segment in its source, destination or *applied to* reports the same
    difference in that field (script code). Check each one against
    `segment_path_changes.csv`; put the groups on the review list and
-   explain the rules in writing (the review list is for groups only).
-5. **The output: an HTML report and a CSV.** Both land in `-OutputFolder`
+   explain the rules in writing (the review list is for groups only). A
+   network whose `TargetId` you left empty (extended later) stays a
+   MISMATCH either way until you correct and import it.
+5. **Policy order.** Policies are compared on their order within each
+   category, not on the raw `sequence_number` (1.9.0, script help).
+   Only policies on both sides count, renamed IDs included. Policies
+   with the same number on the source may be in either order on the
+   target. A policy that moved relative to another one is a MISMATCH
+   that names the other policy (`order in category 'Application': now
+   before 'pol-c' (was after)`), and so is a policy that ties with
+   another one on the target where the source had an order (`now tied
+   with ...`), because the order on the target is then undefined. Rules
+   are still compared on their `sequence_number`.
+6. **The output: an HTML report and a CSV.** Both land in `-OutputFolder`
    as `NSX_Migration_Validation_<yyyyMMdd_HHmmss>.html` and `.csv`, with
    the same findings; the log names both
    (*"HTML report written to: ..."*). The HTML report is a single file
@@ -1149,7 +1206,7 @@ Distributed Firewall, without the duplicate sequence numbers banner.
    *Example with fictitious data, made with the report code of
    `Compare-NSX-Migration.ps1` 1.7.0. Click to enlarge.*
 
-6. The exit code is 0 for *"PASSED (or PASSED WITH REVIEWS)"* and 2 for
+7. The exit code is 0 for *"PASSED (or PASSED WITH REVIEWS)"* and 2 for
    *"ISSUES FOUND"* (script notes).
 
 **Check.** Overall status PASSED or PASSED WITH REVIEWS, or every
@@ -1182,7 +1239,7 @@ The work for the groups you noted in 4.4, in order:
 | 1 | [Extend first, where you can](#extend-first-where-you-can) | HCX only |
 | 2 | [Find the references and the target IDs](#find-the-references-and-the-target-ids) | No (read-only snippets) |
 | 3 | [Check and complete segment_map.csv](#check-and-complete-segment_mapcsv) | No (you edit one CSV) |
-| 4 | [Correct the paths with Update-NSXSegmentPaths.ps1](#correct-the-paths-with-update-nsxsegmentpathsps1) | Copies of the CSV files only |
+| 4 | [Correct the paths with Update-NSXSegmentPaths.ps1](#correct-the-paths-with-update-nsxsegmentpathsps1) (or the toolkit's `Sanitize-NSXSegmentPaths.ps1`) | Copies of the CSV files only |
 | 5 | [Networks that are extended later](#networks-that-are-extended-later) | The target, through the import |
 
 #### Why the corrected paths last past the cutover
@@ -1249,7 +1306,8 @@ file: they pass their results on through CSV files in
 
    It writes the list to `segment_refs.csv`, so the next snippet also
    works as a separate `.ps1` file or in another window. Run it before
-   `Update-NSXSegmentPaths.ps1`: afterwards the `_segments.csv` copies in
+   `Update-NSXSegmentPaths.ps1` (or `Sanitize-NSXSegmentPaths.ps1`):
+   afterwards the `_segments.csv` copies in
    the folder would be counted twice.
 
 3. **Match each source segment to the network HCX created.** For every
@@ -1333,6 +1391,24 @@ its code. It runs on Windows PowerShell 5.1 or PowerShell 7, needs no
 modules and no NSX connection, and changes nothing in NSX. Tested on test
 data on both PowerShell versions; first field use is pending.
 
+**Or the same step from the toolkit.** Since 9 December 2026 the toolkit
+has the same correction as `Sanitize-NSXSegmentPaths.ps1` 1.0.0 (*"STEP
+2c (optional)"*, script help), contributed from this script. Same
+mapping rules, same `_segments` copies and `segment_path_changes.csv`,
+same warnings. The differences (script help and code):
+
+| | `Update-NSXSegmentPaths.ps1` (this site) | `Sanitize-NSXSegmentPaths.ps1` (toolkit) |
+| --- | --- | --- |
+| Dry run | `-DryRun` | `-WhatIf` |
+| Log file | `-LogFile` | `-LogFile` with `-LogTarget File` or `Both` |
+| Needs | Nothing else | `NSX-Common.ps1` in the same folder |
+| Mapping file | `segment_map.csv`, or `segment_references.csv` directly | The same |
+| A comma after the last `-InputFile` | Stops with a clear message (1.1.1) | No check of its own |
+
+Use one of the two, not both on the same files. Either way, pass the
+same `segment_map.csv` to the comparison in 4.7 as
+`-SegmentMappingFile`.
+
 What it does (script help):
 
 - It takes the mapping from `segment_map.csv` (columns `SourceId` and
@@ -1395,9 +1471,12 @@ Without the script, the same correction is a search and replace of
    the rules that use them, out of the first import, in a second import
    folder. Correct the paths and import that folder after the extension.
    The undo (4.10) then also runs per folder.
-2. Run the comparison (4.7) again. Expect these groups as MISMATCH,
-   because the member path differs from the source on purpose; write
-   that down with the sign-off.
+2. Fill in the new `TargetId` in `segment_map.csv`, and run the
+   comparison (4.7) again with that file as `-SegmentMappingFile`: the
+   corrected groups and rules are then a MATCH. Without the mapping
+   file, or with `Compare-NSX-Migration.ps1` 1.7.x, expect them as
+   MISMATCH, because the member path differs from the source on
+   purpose; write that down with the sign-off.
 
 **Check.** Every row of `segment_references.csv` is either on the target
 or has a confirmed target ID, the import log shows no failed groups or
@@ -1746,7 +1825,11 @@ Checked on 2026-11-13.
   (read 2026-11-26, repository version of 2026-11-19 with
   `NSX-Common.ps1` 1.0.0; until then this page followed the earlier copy
   in his `Repository` repo, read 2026-11-13 and 2026-11-18; the VM tag
-  handling and the seed script's notes re-read 2026-12-09)
+  handling and the seed script's notes re-read 2026-12-09;
+  `Import-NSX-DFW.ps1` 1.10.0, `Compare-NSX-Migration.ps1` 1.9.0,
+  `Sanitize-NSXSegmentPaths.ps1` 1.0.0 and `NSX-Common.ps1` 1.0.2 read
+  2026-12-11, after the merges of his PRs #2 to #4 and #6; the per-category
+  note in 4.6 from the description of #6)
 - Segment ID comparison in 4.8: NSX Policy API `GET
   /policy/api/v1/infra/segments` (paged with `cursor`), the endpoint
   nsx-segment-migration uses; the snippets and
@@ -1755,7 +1838,8 @@ Checked on 2026-11-13.
   data in PowerShell 7 and Windows PowerShell 5.1)
 - Duplicate sequence numbers banner in 4.6: seen at a customer after the
   import (2026-12-09); sequence numbers taken over from the export
-  (`Import-NSX-DFW.ps1` code); Broadcom KBs not yet read verbatim
+  (`Import-NSX-DFW.ps1` code); the warning before the import from
+  1.10.0 (toolkit issue #5); Broadcom KBs not yet read verbatim
 - Toolkit READMEs:
   [VDSPortGroupManager](https://github.com/pauldiee/VDSPortGroupManager) 1.4.0 (read 2026-11-16; the folder prompt in 2.4 from 1.6.0 and the VM vNIC pool fix and failure summary from 1.6.1, read 2026-11-18; private VLAN port groups from 1.7.2, read 2026-11-26),
   [nsx-segment-migration](https://github.com/pauldiee/nsx-segment-migration)

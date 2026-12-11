@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.4.9 – 2026-12-11
+- `docs/31` step 4 follows NSXMigrationToolkit after the merges of 9 and
+  10 December: `Import-NSX-DFW.ps1` 1.10.0 warns about duplicate or
+  clashing policy sequence numbers in the dry run (new 4.5 item 4, 4.6
+  banner text); `Compare-NSX-Migration.ps1` 1.9.0 compares policy order
+  per category instead of `sequence_number` (new 4.7 item 5) and 1.8.0
+  takes `-SegmentMappingFile`, so segment paths corrected in 4.8 compare
+  as MATCH (4.7 command and item 4, *Networks that are extended later*);
+  4.8 names the toolkit's `Sanitize-NSXSegmentPaths.ps1` 1.0.0 next to
+  `Update-NSXSegmentPaths.ps1`, with the differences; toolkit versions in
+  the step 4 intro and Sources (#192).
+
 ## v3.4.8 – 2026-12-10
 - `docs/35`: new section *Watching the cutover*: a continuous ping with
   a timestamp per line (PowerShell 7 one-liner that also logs to a file,
