@@ -1,5 +1,18 @@
 # Changelog
 
+## v3.5.0 – 2026-12-11
+- `docs/35`: new section *Going back after a cutover (HCX)* under
+  *Networks on NSX overlay*: the way back as run in the field (gateway
+  back to the old NSX, routing, VMs migrated back, segment deleted,
+  network extended again; HCX can keep refusing with *"... already exists
+  on the destination site"* for a while after the delete, and then works
+  without *Allow Overlapping IP Subnet*; groups and `segment_map.csv`
+  need the new segment ID), plus the documented but untested alternative
+  of extending onto the existing segment. *Before you cut over a network*
+  gets a check of the overlay path to the target Edges (tunnels up,
+  `vmkping` to the Edge TEP), because an extension hides a broken path
+  until the unextend; *The order* links to the new section (#191).
+
 ## v3.4.9 – 2026-12-11
 - `docs/31` step 4 follows NSXMigrationToolkit after the merges of 9 and
   10 December: `Import-NSX-DFW.ps1` 1.10.0 warns about duplicate or

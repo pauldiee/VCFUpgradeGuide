@@ -57,8 +57,9 @@ to configure their routers.
 
 The reason for the order: as long as a network is extended or stretched,
 a VM can still go back; once its gateway has moved and the extension is
-gone, going back means a re-IP or a new extension. Cut over a network only
-when its application owners have signed off.
+gone, going back means a re-IP or a new extension (see
+[Going back after a cutover](#going-back-after-a-cutover-hcx)). Cut over a
+network only when its application owners have signed off.
 
 ---
 
@@ -91,6 +92,17 @@ Per network:
 - [ ] **Firewall groups.** Groups that refer to the extended network or
       its segment are reviewed
       ([docs/31, 4.8](31-carry-over-networks-and-firewall.md#48-groups-that-refer-to-hcx-extended-networks)).
+- [ ] **The overlay path to the target Edges works**, when the target is
+      an NSX segment. While the network is extended, the migrated VMs'
+      routed traffic goes over the extension to the source gateway, so a
+      broken path between the host TEPs and the Edge TEPs on the target
+      stays invisible until the unextend. Seen in the field: after the
+      unextend the VMs reached nothing outside the segment, because the
+      firewall between the host TEP and Edge TEP VLANs blocked the overlay.
+      Check beforehand that the host to Edge tunnels are up in the target
+      NSX, and from a host `vmkping -I vmk10 -S vxlan -d -s 1572
+      <edge-tep-ip>`. The flows to open (UDP, both directions) are in
+      [VCF9-DeploymentPlanning docs/07, C.1](https://vcf-planning.hollebollevsan.nl/docs/07-firewall-ports/).
 - [ ] **A baseline from a test VM** on the network, taken shortly before
       the window, to compare with [the checks](#after-each-network)
       afterwards: ping the gateway, a traceroute out of the subnet, and the
@@ -443,6 +455,50 @@ the gap short either way.
 remove it and its Tier-0 redistribution entries when the source is
 retired, not before: until then it's the way back.
 
+### Going back after a cutover (HCX)
+
+When a cut-over network has to go back to the old NSX, the gateway moves
+back first and the VMs follow. This sequence was run in the field
+(NSX 4 source, NSX 9 target, HCX, no MON):
+
+1. **New NSX:** write down every group that has the segment as a member.
+   Step 6 deletes the segment, and the new extension in step 7 gets a new
+   segment ID.
+2. **New NSX:** turn off **Gateway Connectivity** on the segment.
+3. **Old NSX:** turn **Gateway Connectivity** on again for the segment.
+4. **Routing:** the new side stops advertising the subnet and the old
+   side advertises it again, with the same lever you used for the
+   cutover (segment connectivity, a prefix list on the Tier-0 or on the
+   physical side). Check with `get route` and `advertised-routes` on both
+   Tier-0s, as in [the cutover](#the-cutover), steps 2 and 4.
+5. **HCX:** migrate the VMs back to the source network. From step 2
+   until a VM is back, that VM has no gateway: this is the outage of the
+   way back, and it lasts as long as the migration.
+6. **New NSX:** remove the segment from the groups of step 1, then delete
+   it.
+7. **HCX:** extend the network again. Right after the delete, HCX can
+   still refuse with *"Network <name> with the same configuration already
+   exists on the destination site"*. Wait and validate again: in the field
+   the extension then went through without **Allow Overlapping IP
+   Subnet**.
+8. **New NSX:** add the new segment to the groups of step 1, and put its
+   ID in `segment_map.csv`
+   ([docs/31, 4.8](31-carry-over-networks-and-firewall.md#48-groups-that-refer-to-hcx-extended-networks)).
+9. Run [the checks](#after-each-network), with the old gateway as the
+   expected one.
+
+**Extending onto the existing segment instead (not tested).** HCX
+documents that *"Network extension connects to an existing segment on the
+target site if it has the same gateway IP and Prefix configured for the
+extension"*, and that it then disconnects the NSX router interface
+(Restrictions and Limitations for Network Extension). By default it
+*"blocks attempts to extend the same subnet to the same Tier 1 router at
+the destination site"*; **Allow Overlapping IP Subnet** overrides that
+([Extending Networks Using VMware HCX](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-0/workload-mobility/vmware-hcx-user-guide-vcf-9-0/extending-networks-with-vmware-hcx/extending-networks-using-vmware-hcx.html),
+9.0). Extending onto the cut-over segment would then put the VMs behind
+the old gateway again without migrating them back, and keep the segment
+ID and its groups. We have not tested this; use the sequence above.
+
 ---
 
 ## Watching the cutover
@@ -640,6 +696,15 @@ Read word for word on 2026-11-13.
   [Removing a Network Extension](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/workload-mobility/vmware-hcx-user-guide-vcf-9-0/extending-networks-with-vmware-hcx/removing-a-network-extension.html),
   [Understanding Network Extension with Mobility Optimized Networking](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/workload-mobility/vmware-hcx-user-guide-vcf-9-0/extending-networks-with-vmware-hcx/hcx-network-extension-with-mobility-optimized-networking.html),
   [Restrictions and Limitations for Network Extension](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/workload-mobility/vmware-hcx-user-guide-vcf-9-0/extending-networks-with-vmware-hcx/about-vmware-hcx-network-extension/restrictions-and-limitations-for-network-extension.html)
+- VCF Operations HCX user guide for VCF 9.0:
+  [Extending Networks Using VMware HCX](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-0/workload-mobility/vmware-hcx-user-guide-vcf-9-0/extending-networks-with-vmware-hcx/extending-networks-using-vmware-hcx.html)
+  (the optional overlap settings, read 2026-12-11; the 9.1 page as
+  fetched did not show their descriptions); the *existing segment*
+  sentence on the 9.1 restrictions page re-read the same day
+- Field, 2026-12-11 (NSX 4 to NSX 9 with HCX): the overlay path check in
+  *Before you cut over a network* (firewall between the TEP VLANs, opened
+  as TCP only at first) and the way back in *Going back after a cutover*
+  (HCX validation message after the segment delete)
 - [KB 321599](https://knowledge.broadcom.com/external/article/321599):
   Mobility Optimized Networking (MON) Troubleshooting Guide
 - [KB 313548](https://knowledge.broadcom.com/external/article/313548):
