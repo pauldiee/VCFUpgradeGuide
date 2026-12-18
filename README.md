@@ -197,6 +197,12 @@ Copyright (c) 2026 Paul van Dieen.
 - The code (`tools/` and the site source in `web/`) is licensed under
   [MIT](LICENSE-CODE).
 
+**Additional permission for ITQ.** On top of CC BY 4.0, ITQ may show this
+guide on its internal documentation site: read the pages from the GitLab
+project (`main`), convert them for that site and publish them there for ITQ
+staff, without the attribution and change-notice conditions of the licence
+(GitLab issue #173). The guide keeps Paul van Dieen as its owner there.
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md).

@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.5.2 – 2026-12-18
+- README License section: additional permission for ITQ to show the guide
+  on its internal documentation site, on top of CC BY 4.0 (GitLab #173,
+  #194).
+
 ## v3.5.1 – 2026-12-18
 - Licence in Paul's name: the guide text is CC BY 4.0 (`LICENSE`), the code
   in `tools/` and `web/` is MIT (`LICENSE-CODE`); README gets a License
