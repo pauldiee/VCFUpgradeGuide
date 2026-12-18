@@ -188,6 +188,15 @@ on demand).
 
 Paul van Dieen
 
+## License
+
+Copyright (c) 2026 Paul van Dieen.
+
+- The guide text (`docs/`, `reference/` and the pages of the site) is
+  licensed under [CC BY 4.0](LICENSE): share and adapt it, with credit.
+- The code (`tools/` and the site source in `web/`) is licensed under
+  [MIT](LICENSE-CODE).
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md).

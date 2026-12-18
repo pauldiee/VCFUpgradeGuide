@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.5.1 – 2026-12-18
+- Licence in Paul's name: the guide text is CC BY 4.0 (`LICENSE`), the code
+  in `tools/` and `web/` is MIT (`LICENSE-CODE`); README gets a License
+  section (#194).
+
 ## v3.5.0 – 2026-12-11
 - `docs/35`: new section *Going back after a cutover (HCX)* under
   *Networks on NSX overlay*: the way back as run in the field (gateway
