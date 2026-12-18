@@ -217,6 +217,17 @@ issue **before** starting the work, with `gh issue create --repo
 pauldiee/VCFUpgradeGuide`. Always ask "who requested this?" before filing –
 apply the matching label rather than guessing.
 
+**GitLab issues are the intake for ITQ colleagues** (Paul, 2026-12-18, GitLab
+#173). ITQ's internal docs site shows this guide (read from the GitLab `main`
+branch) and its "Report a problem" link opens an issue on the GitLab project,
+so colleagues do not have to report in public. So whenever issues are
+reviewed, check **both** trackers: `gh issue list` and, in this repo,
+`glab issue list` (needs the ITQ VPN). Work a GitLab report like any other:
+open a GitHub issue for the work (without customer data, link the GitLab
+issue), and when it is fixed and pushed with `git pushall`, comment on the
+GitLab issue with the fix and close it. The GitLab issue stays the
+colleague's point of contact; do not ask them to re-file on GitHub.
+
 ---
 
 ## Git remotes
@@ -225,7 +236,10 @@ apply the matching label rather than guessing.
 default there, and it's also the primary **issue tracker** (see [GitHub
 issues discipline](#github-issues-discipline) above). GitLab stays in the
 loop for internal-ITQ Pages hosting and as a secondary push target only –
-it is no longer where issues get filed.
+it is no longer where our own issues get filed. Reports from ITQ colleagues
+do arrive there (see the issues section above). ITQ's internal docs site
+builds from GitLab `main`, so a change reaches colleagues only after
+`git pushall`.
 
 | Remote   | URL                                                               | Status                                                      |
 | -------- | ------------------------------------------------------------------ | -------------------------------------------------------------- |
